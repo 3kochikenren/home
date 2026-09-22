@@ -36,6 +36,12 @@
         <button onclick="doLogin()" class="w-full bg-orange-500 text-white font-bold py-3 rounded-lg mt-5 hover:bg-orange-600 transition text-lg">
             <i class="fa-solid fa-right-to-bracket mr-2"></i>ログイン
         </button>
+        <div class="text-center mt-4">
+            <button type="button" id="forgot-password-btn" onclick="openForgotPassword()" class="text-sm text-gray-500 hover:text-orange-500 hover:underline">
+                パスワードを忘れた方はこちら
+            </button>
+        </div>
+        <p id="forgot-password-msg" class="text-sm text-gray-600 bg-orange-50 border border-orange-200 rounded-lg px-4 py-3 mt-3 hidden"></p>
     </div>
 </div>
 
@@ -506,6 +512,37 @@ async function doLogin() {
         await supabaseClient.auth.signOut();
     }
 }
+
+// パスワード再設定メールの送信。アカウントの有無が外部に分かってしまう
+// （user enumeration）のを避けるため、成功・失敗とも同じ文言を表示する。
+async function openForgotPassword() {
+    const email = document.getElementById("email-input").value.trim();
+    const msgEl = document.getElementById("forgot-password-msg");
+    const btn = document.getElementById("forgot-password-btn");
+    const errEl = document.getElementById("login-error");
+    errEl.classList.add("hidden");
+    msgEl.classList.add("hidden");
+    if (!email) {
+        msgEl.textContent = "先に上のメールアドレス欄に、登録しているメールアドレスを入力してください。";
+        msgEl.classList.remove("hidden");
+        document.getElementById("email-input").focus();
+        return;
+    }
+    if (!confirm(email + " 宛にパスワード再設定メールを送ります。よろしいですか？")) return;
+    btn.disabled = true;
+    btn.classList.add("opacity-50", "cursor-not-allowed");
+    // メール内リンクの戻り先。クエリ（?k=）は付けずにこのページ自身へ戻す。
+    const redirectTo = window.location.origin + window.location.pathname;
+    await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: redirectTo });
+    msgEl.textContent = "入力されたメールアドレス宛に再設定メールを送りました。メール内のリンクを開いて、新しいパスワードを設定してください。届かない場合は迷惑メールフォルダとアドレスをご確認ください。";
+    msgEl.classList.remove("hidden");
+    // 連打防止（60秒）
+    setTimeout(function() {
+        btn.disabled = false;
+        btn.classList.remove("opacity-50", "cursor-not-allowed");
+    }, 60000);
+}
+
 async function doLogout() {
     await supabaseClient.auth.signOut();
     CURRENT_ADMIN_ROLE = null;
