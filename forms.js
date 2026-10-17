@@ -1,29 +1,9 @@
 // SUPABASE_URL / SUPABASE_KEY / KENREN_SLUG は branding.js（先に読み込み）で定義済み
-const SUPABASE_ANON_JWT = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlhaW1zb252eHB1amZ1cHN0cHNkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0ODEwMjksImV4cCI6MjA5NTA1NzAyOX0.2PAKyBs8z44Ft4TXigKAsRfh6zEQwdVl2KNRZojxwzk";
-
-let cachedKenrenId = null;
-async function getKenrenId() {
-    if (cachedKenrenId) return cachedKenrenId;
-    const url = `${SUPABASE_URL}/rest/v1/kenren?slug=eq.${encodeURIComponent(KENREN_SLUG)}&select=id&limit=1`;
-    const res = await fetch(url, { headers: { apikey: SUPABASE_KEY } });
-    if (!res.ok) return null;
-    const rows = await res.json();
-    cachedKenrenId = (Array.isArray(rows) && rows[0] && rows[0].id) || null;
-    return cachedKenrenId;
-}
-
-async function getSettingValue(key) {
-    const url = `${SUPABASE_URL}/rest/v1/settings?key=eq.${encodeURIComponent(key)}&select=value&limit=1`;
-    const res = await fetch(url, {
-        headers: {
-            apikey: SUPABASE_KEY
-        }
-    });
-    if (!res.ok) return "";
-    const rows = await res.json();
-    if (!Array.isArray(rows) || rows.length === 0) return "";
-    return rows[0].value || "";
-}
+//
+// フォームの送信は Edge Function「form-notify」に一本化している。
+// 関数側で 入力検査 → DB保存（県連IDは関数側で付与）→ その県連の通知先へメール
+// を行う。画面からは宛先を送らない（任意の宛先へ送れる踏み台にしないため）。
+const FORM_ENDPOINT = `${SUPABASE_URL}/functions/v1/form-notify`;
 
 function collectFormPayload(form) {
     const fd = new FormData(form);
@@ -37,55 +17,21 @@ function collectFormPayload(form) {
     return payload;
 }
 
-async function insertRecord(table, payload) {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            Prefer: "return=minimal",
-            apikey: SUPABASE_KEY
-        },
-        body: JSON.stringify(payload)
-    });
-
-    const body = await res.json().catch(() => null);
-    if (!res.ok) {
-        const msg = body && body.message ? body.message : "送信に失敗しました。";
-        throw new Error(msg);
-    }
-
-    return null;
-}
-
-async function notifyByEmail(formType, table, record, payload) {
-    const customEndpoint = await getSettingValue("form_notify_function_url");
-    const fallbackEndpoint = `${SUPABASE_URL}/functions/v1/form-notify`;
-    const endpoint = (customEndpoint || fallbackEndpoint).trim();
-
-    if (!endpoint) return;
-
-    const notifyTo = await getSettingValue("form_notify_to");
-
-    const res = await fetch(endpoint, {
+async function submitForm(formType, data) {
+    const res = await fetch(FORM_ENDPOINT, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
             apikey: SUPABASE_KEY,
-            Authorization: `Bearer ${SUPABASE_ANON_JWT}`
+            Authorization: `Bearer ${SUPABASE_KEY}`
         },
-        body: JSON.stringify({
-            formType,
-            table,
-            recordId: record && record.id ? record.id : null,
-            notifyTo,
-            data: payload
-        })
+        body: JSON.stringify({ kenren: KENREN_SLUG, formType, data })
     });
-
-    if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(errText || "メール通知に失敗しました。");
+    const body = await res.json().catch(() => null);
+    if (!res.ok || !body || !body.ok) {
+        throw new Error((body && body.error) || "送信に失敗しました。時間をおいて再度お試しください。");
     }
+    return body;
 }
 
 function setStatus(el, message, tone) {
@@ -110,21 +56,8 @@ function bindFormSubmit(config) {
         setStatus(status, "送信中です。しばらくお待ちください。", "warn");
 
         try {
-            const payload = collectFormPayload(form);
-            const kenrenId = await getKenrenId();
-            if (!kenrenId) throw new Error("県連情報の取得に失敗しました。時間をおいて再度お試しください。");
-            payload.kenren_id = kenrenId;
-            const record = await insertRecord(config.table, payload);
-
-            try {
-                await notifyByEmail(config.formType, config.table, record, payload);
-                setStatus(status, "送信が完了しました。担当者へ通知メールを送信しました。", "success");
-            } catch (notifyErr) {
-                console.error(notifyErr);
-                const detail = notifyErr && notifyErr.message ? ` (${notifyErr.message})` : "";
-                setStatus(status, `送信は完了しました。通知メールの送信でエラーが発生しました。${detail}`, "warn");
-            }
-
+            await submitForm(config.formType, collectFormPayload(form));
+            setStatus(status, "送信が完了しました。ありがとうございました。", "success");
             form.reset();
         } catch (err) {
             console.error(err);

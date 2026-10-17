@@ -22,7 +22,7 @@
                 <i class="fa-solid fa-lock text-orange-500 text-3xl"></i>
             </div>
             <h1 class="text-2xl font-bold text-gray-800">管理画面ログイン</h1>
-            <p class="text-gray-500 text-sm mt-2">参政党 高知県連</p>
+            <p id="login-kenren-name" class="text-gray-500 text-sm mt-2">参政党</p>
         </div>
         <label class="block text-sm font-bold text-gray-700 mb-2">メールアドレス</label>
         <input type="email" id="email-input"
@@ -57,7 +57,7 @@
                 <select id="kenren-switcher" class="hidden text-sm border-2 border-gray-200 rounded-lg px-2 py-1 focus:outline-none focus:border-orange-400" onchange="switchKenren(this.value)"></select>
             </div>
             <div class="flex items-center gap-6">
-                <a href="index.html" target="_blank" class="text-sm text-orange-500 hover:underline font-medium">
+                <a id="admin-site-link" href="index.html" target="_blank" rel="noopener" class="text-sm text-orange-500 hover:underline font-medium">
                     <i class="fa-solid fa-arrow-up-right-from-square mr-1"></i>サイトを確認
                 </a>
                 <button onclick="openPasswordModal()" class="text-sm text-gray-500 hover:text-gray-800 font-medium">
@@ -153,7 +153,7 @@
 
                     <div class="mt-10 border-t border-gray-100 pt-8">
                         <h3 class="text-lg font-bold text-gray-800 mb-2"><i class="fa-solid fa-palette mr-2 text-orange-400"></i>サイト表示設定</h3>
-                        <p class="text-sm text-gray-500 mb-4">トップページの見出しや、各ページのフッターに表示する連絡先を設定します。空欄のままにすると既定の文言がそのまま表示されます。</p>
+                        <p class="text-sm text-gray-500 mb-4">トップページの見出しや、各ページのフッターに表示する連絡先を設定します。見出しは空欄なら県名から自動で作られます。住所・メール・SNSは空欄ならサイトに表示されません。</p>
                         <div id="branding-fields"></div>
                         <button onclick="saveBrandingSettings()" class="viewer-hide bg-orange-500 text-white font-bold px-6 py-3 rounded-xl hover:bg-orange-600 transition">
                             <i class="fa-solid fa-floppy-disk mr-2"></i>表示設定を保存
@@ -609,9 +609,12 @@ async function enterAdminScreenIfAuthorized() {
 async function applyAdminHeaderBranding() {
     const kenrenId = await getCurrentKenrenId();
     if (!kenrenId) return;
-    const rows = await dbFetch("kenren", "id=eq." + kenrenId + "&select=display_name&limit=1");
+    const rows = await dbFetch("kenren", "id=eq." + kenrenId + "&select=display_name,slug&limit=1");
     const displayName = rows && rows[0] && rows[0].display_name;
     if (!displayName) return;
+    // 「サイトを確認」は操作対象の県連の公開ページを開く
+    const siteLink = document.getElementById("admin-site-link");
+    if (siteLink && rows[0].slug) siteLink.href = "index.html?k=" + encodeURIComponent(rows[0].slug);
     const headerEl = document.getElementById("admin-header-brand");
     if (headerEl) headerEl.textContent = "管理画面｜" + displayName;
     document.title = "管理画面 | " + displayName;
@@ -644,6 +647,14 @@ async function checkSession() {
     }
 }
 checkSession();
+
+// ログイン画面の県連名を URL の ?k= に合わせて表示する
+// （KENREN_SLUG はこのスクリプトの後半で定義されるため、読み込み完了後に実行する）
+document.addEventListener("DOMContentLoaded", async function applyLoginBranding() {
+    const rows = await dbFetch("kenren", "slug=eq." + encodeURIComponent(KENREN_SLUG) + "&select=display_name&limit=1");
+    const el = document.getElementById("login-kenren-name");
+    if (el && rows[0] && rows[0].display_name) el.textContent = rows[0].display_name;
+});
 
 function showSection(name) {
     document.querySelectorAll(".admin-section").forEach(function(s) { s.classList.add("hidden"); });
@@ -1995,10 +2006,11 @@ async function loadSettings() {
 const BRANDING_FIELDS = [
     { key: "hero_headline", label: "ヒーロー見出し（空欄で既定文言）", type: "text", placeholder: "例：高知の未来を、共に創る。" },
     { key: "hero_subheadline", label: "ヒーロー副見出し（空欄で既定文言）", type: "text", placeholder: "例：地域に根ざし、新しい県政を目指して" },
-    { key: "footer_address", label: "フッター住所（複数行可・空欄で既定文言）", type: "textarea", placeholder: "〒000-0000\n〇〇市〇〇町1-2-3" },
-    { key: "footer_email", label: "フッター連絡先メール（空欄で既定文言）", type: "email", placeholder: "例：info@example.jp" },
-    { key: "footer_x_url", label: "X（旧Twitter）のURL（空欄で既定リンク）", type: "url", placeholder: "https://x.com/..." },
-    { key: "footer_facebook_url", label: "FacebookのURL（空欄で既定リンク）", type: "url", placeholder: "https://www.facebook.com/..." }
+    { key: "footer_address", label: "フッター住所（複数行可・空欄なら表示しない）", type: "textarea", placeholder: "〒000-0000\n〇〇市〇〇町1-2-3" },
+    { key: "footer_email", label: "フッター連絡先メール（空欄なら表示しない）", type: "email", placeholder: "例：info@example.jp" },
+    { key: "footer_x_url", label: "X（旧Twitter）のURL（空欄なら表示しない）", type: "url", placeholder: "https://x.com/..." },
+    { key: "footer_facebook_url", label: "FacebookのURL（空欄なら表示しない）", type: "url", placeholder: "https://www.facebook.com/..." },
+    { key: "form_notify_to", label: "フォーム通知先メール（お問い合わせ・ボランティア・寄付が届いたときの通知先。サイトには表示されません）", type: "email", placeholder: "例：notify@example.jp" }
 ];
 
 function renderBrandingFields(values) {
@@ -2029,6 +2041,14 @@ async function upsertSetting(key, value) {
 }
 
 async function saveBrandingSettings() {
+    // メール・URL欄は形式を確認してから保存する（不正な値を保存しない）
+    for (const f of BRANDING_FIELDS) {
+        const el = document.getElementById("branding-" + f.key);
+        const v = el ? el.value.trim() : "";
+        if (!v) continue;
+        if (f.type === "email" && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(v)) { alert(f.label.split("（")[0] + " の形式が正しくありません。"); el.focus(); return; }
+        if (f.type === "url" && !/^https?:\/\/\S+$/i.test(v)) { alert(f.label.split("（")[0] + " は https:// で始まるURLを入力してください。"); el.focus(); return; }
+    }
     let allOk = true;
     for (const f of BRANDING_FIELDS) {
         const el = document.getElementById("branding-" + f.key);
