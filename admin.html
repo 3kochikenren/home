@@ -701,6 +701,13 @@ async function reportError(r, prefix) {
     alert((prefix || "エラー") + ": " + msg);
 }
 
+// DBの値を innerHTML の文字列へ埋め込むときは必ず通す（" や < で表示が崩れる・XSSを防ぐ）
+function escapeHtml(s) {
+    return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
 async function dbFetch(table, q) {
     try {
         const hdrs = await getHdrs();
@@ -1975,7 +1982,7 @@ async function loadSettings() {
     const el = document.getElementById("hero-current");
     if (el) {
         if (byKey.hero_image) {
-            el.innerHTML = "<p class=\"text-sm font-bold text-gray-700 mb-2\">現在のヒーロー画像：</p><img src=\"" + byKey.hero_image + "\" class=\"w-full rounded-xl border-2 border-gray-200 max-h-64 object-cover\">";
+            el.innerHTML = "<p class=\"text-sm font-bold text-gray-700 mb-2\">現在のヒーロー画像：</p><img src=\"" + escapeHtml(byKey.hero_image) + "\" class=\"w-full rounded-xl border-2 border-gray-200 max-h-64 object-cover\">";
         } else {
             el.innerHTML = "<p class=\"text-sm text-gray-400 mb-2\">現在は既定の画像が表示されています</p>";
         }
@@ -1998,7 +2005,7 @@ function renderBrandingFields(values) {
     const el = document.getElementById("branding-fields");
     if (!el) return;
     el.innerHTML = BRANDING_FIELDS.map(function(f) {
-        const val = values[f.key] || "";
+        const val = escapeHtml(values[f.key] || "");
         if (f.type === "textarea") {
             return '<div class="mb-4"><label class="block text-sm font-bold text-gray-700 mb-1">' + f.label + '</label><textarea id="branding-' + f.key + '" rows="2" placeholder="' + f.placeholder + '" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400">' + val + '</textarea></div>';
         }
