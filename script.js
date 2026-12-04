@@ -47,13 +47,13 @@ function normalizeOfficerRole(role, group) {
 // 役員1名分のカード（県連役員タイル・支部役員タイルで共通利用）
 // 公開ページ用の役員カード（登録済みの人だけを描画する。未登録の枠は呼び出し側でスキップする）
 function renderPublicOfficerCard(item, roleText) {
-    const photo = item.photo_url || "https://placehold.co/200x200/fdf2e8/f97316?text=写真";
-    const name = item.name || "";
-    const content = item.content ? `<p class="text-xs text-gray-600 leading-relaxed mt-2 text-left">${item.content}</p>` : "";
+    const photo = attrUrl(item.photo_url) || "https://placehold.co/200x200/fdf2e8/f97316?text=写真";
+    const name = escapeHtml(item.name);
+    const content = item.content ? `<p class="text-xs text-gray-600 leading-relaxed mt-2 text-left">${escapeHtml(item.content)}</p>` : "";
     return `
         <article class="w-40 sm:w-64 flex-shrink-0 bg-white rounded-xl shadow-sm border border-orange-100 p-4 text-center">
             <img loading="lazy" decoding="async" src="${photo}" alt="${name}" class="w-28 h-28 rounded-full object-cover mx-auto mb-3 border-4 border-orange-100 shadow-sm">
-            <p class="text-xs font-bold text-orange-500 mb-1">${roleText}</p>
+            <p class="text-xs font-bold text-orange-500 mb-1">${escapeHtml(roleText)}</p>
             <h3 class="text-base font-black text-gray-900 leading-tight">${name}</h3>
             ${content}
         </article>
@@ -89,7 +89,7 @@ function renderOfficerGroupSection(group, officers) {
         <div>
             <div class="flex items-center justify-center gap-3 mb-5">
                 <div class="h-px flex-1 bg-gradient-to-r from-transparent via-orange-200 to-transparent"></div>
-                <h3 class="text-lg font-black text-gray-800 whitespace-nowrap">${group.label}</h3>
+                <h3 class="text-lg font-black text-gray-800 whitespace-nowrap">${escapeHtml(group.label)}</h3>
                 <div class="h-px flex-1 bg-gradient-to-r from-transparent via-orange-200 to-transparent"></div>
             </div>
             <div class="flex flex-wrap justify-center gap-4 sm:gap-5">${bodyHtml}</div>
@@ -101,14 +101,14 @@ function renderOfficerGroupSection(group, officers) {
 async function loadHeroImage() {
     const kenrenId = await getKenrenId();
     const data = await fetchDB("settings", "key=eq.hero_image&kenren_id=eq." + kenrenId);
-    const url = data && data[0] && data[0].value;
+    const url = safeUrl(data && data[0] && data[0].value);
     const overlay = document.getElementById("hero-overlay");
     if (!url) {
         // 写真未設定: ブランドカラーの既定背景をそのまま見せる（黒オーバーレイは不要）
         return;
     }
     const hero = document.getElementById("hero-section");
-    if (hero) hero.style.backgroundImage = "url(" + url + ")";
+    if (hero) hero.style.backgroundImage = "url(\"" + url.replace(/["\\\n\r]/g, encodeURIComponent) + "\")";
     // 写真がある場合のみ、文字を読みやすくする黒オーバーレイを表示する
     if (overlay) overlay.classList.remove("hidden");
 }
@@ -165,18 +165,18 @@ async function loadMembers() {
     const reformers = activeCards.filter(m => m.category === "改革委員");
 
     const renderCard = (m) => {
-        const data = encodeURIComponent(JSON.stringify({
+        const data = encodeForHandler({
             photo_url: m.photo_url || "",
             name: m.name || "",
             role: m.role || "",
             plainBio: m.plainBio || ""
-        }));
+        });
         return `
         <div class="hover-card bg-white border border-gray-100 rounded-xl p-4 shadow-md text-center cursor-pointer" onclick="openMemberModal(decodeURIComponent('${data}'))">
-            <img loading="lazy" decoding="async" src="${m.photo_url || 'https://placehold.co/200x200/f97316/ffffff?text=議員写真'}"
-                 alt="${m.name}" class="w-20 h-20 rounded-full object-cover mx-auto mb-3 border-2 border-orange-100">
-            <h3 class="text-base font-bold text-gray-800 mb-1">${m.name}</h3>
-            <p class="text-secondary font-medium text-xs mb-2">${m.role || ""}</p>
+            <img loading="lazy" decoding="async" src="${attrUrl(m.photo_url) || 'https://placehold.co/200x200/f97316/ffffff?text=議員写真'}"
+                 alt="${escapeHtml(m.name)}" class="w-20 h-20 rounded-full object-cover mx-auto mb-3 border-2 border-orange-100">
+            <h3 class="text-base font-bold text-gray-800 mb-1">${escapeHtml(m.name)}</h3>
+            <p class="text-secondary font-medium text-xs mb-2">${escapeHtml(m.role)}</p>
         </div>`;
     };
 
@@ -186,18 +186,18 @@ async function loadMembers() {
             <div class="absolute -bottom-10 -left-8 h-24 w-24 rounded-full bg-yellow-200 opacity-60 blur-xl"></div>
             ${(m.electionDistrict || m.voteDateLabel) ? `
             <div class="relative mb-4 mx-auto max-w-xs rounded-xl bg-red-600 text-white px-4 py-3 shadow-xl border-2 border-white">
-                <p class="text-sm font-black tracking-wide leading-tight">${m.electionDistrict ? `${m.electionDistrict}議会議員選挙` : "議会議員選挙"}</p>
-                <p class="text-base font-black leading-none mt-2">${m.voteDateLabel ? `投票日 ${m.voteDateLabel}` : "投票日 未設定"}</p>
+                <p class="text-sm font-black tracking-wide leading-tight">${m.electionDistrict ? `${escapeHtml(m.electionDistrict)}議会議員選挙` : "議会議員選挙"}</p>
+                <p class="text-base font-black leading-none mt-2">${m.voteDateLabel ? `投票日 ${escapeHtml(m.voteDateLabel)}` : "投票日 未設定"}</p>
             </div>
             ` : ""}
             <div class="relative mx-auto mb-5 w-44 h-44">
-                <img loading="lazy" decoding="async" src="${m.photo_url || 'https://placehold.co/220x220/f97316/ffffff?text=候補者写真'}"
-                     alt="${m.name}" class="w-44 h-44 rounded-full object-cover mx-auto border-[6px] border-white shadow-xl ring-4 ring-red-300">
+                <img loading="lazy" decoding="async" src="${attrUrl(m.photo_url) || 'https://placehold.co/220x220/f97316/ffffff?text=候補者写真'}"
+                     alt="${escapeHtml(m.name)}" class="w-44 h-44 rounded-full object-cover mx-auto border-[6px] border-white shadow-xl ring-4 ring-red-300">
             </div>
             <p class="text-xs font-black tracking-widest text-red-700 mb-2">公認候補者</p>
-            <h3 class="text-2xl font-black text-gray-900 mb-2">${m.name}</h3>
-            <p class="text-red-700 font-bold text-sm mb-4">${m.role || ""}</p>
-            <p class="text-gray-700 text-sm leading-relaxed text-left">${m.plainBio || ""}</p>
+            <h3 class="text-2xl font-black text-gray-900 mb-2">${escapeHtml(m.name)}</h3>
+            <p class="text-red-700 font-bold text-sm mb-4">${escapeHtml(m.role)}</p>
+            <p class="text-gray-700 text-sm leading-relaxed text-left">${escapeHtml(m.plainBio)}</p>
         </article>
     `;
 
@@ -251,17 +251,17 @@ async function loadActivities() {
     }
     section.classList.remove("hidden");
     container.innerHTML = activities.map(a => {
-        const thumb = a.photo_url || a.photo_url2 || a.photo_url3 || "";
+        const thumb = attrUrl(a.photo_url || a.photo_url2 || a.photo_url3);
         const imgHtml = thumb
-            ? `<img loading="lazy" decoding="async" src="${thumb}" alt="${a.title}" class="w-full h-48 object-cover">`
+            ? `<img loading="lazy" decoding="async" src="${thumb}" alt="${escapeHtml(a.title)}" class="w-full h-48 object-cover">`
             : `<div class="w-full h-48 bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-image text-4xl text-gray-300"></i></div>`;
-        const dataAttr = encodeURIComponent(JSON.stringify(a));
+        const dataAttr = encodeForHandler(a);
         return `
         <div class="bg-white rounded-lg shadow overflow-hidden hover-card cursor-pointer" onclick="openActivityModal(decodeURIComponent('${dataAttr}'))">
             ${imgHtml}
             <div class="p-5">
-                <span class="text-sm text-gray-500 mb-2 block">${formatActivityDate(a.activity_date)}</span>
-                <h3 class="text-base font-bold text-gray-800 line-clamp-2">${a.title}</h3>
+                <span class="text-sm text-gray-500 mb-2 block">${escapeHtml(formatActivityDate(a.activity_date))}</span>
+                <h3 class="text-base font-bold text-gray-800 line-clamp-2">${escapeHtml(a.title)}</h3>
             </div>
         </div>`;
     }).join("");
@@ -270,7 +270,7 @@ async function loadActivities() {
 function openMemberModal(jsonStr) {
     const m = typeof jsonStr === "string" ? JSON.parse(jsonStr) : jsonStr;
     const photo = document.getElementById("member-modal-photo");
-    photo.src = m.photo_url || "https://placehold.co/200x200/f97316/ffffff?text=写真";
+    photo.src = safeUrl(m.photo_url) || "https://placehold.co/200x200/f97316/ffffff?text=写真";
     photo.classList.toggle("hidden", !m.photo_url);
     document.getElementById("member-modal-name").textContent = m.name || "";
     document.getElementById("member-modal-role").textContent = m.role || "";
@@ -286,20 +286,20 @@ function closeMemberModal() {
 
 function openActivityModal(jsonStr) {
     const a = typeof jsonStr === "string" ? JSON.parse(jsonStr) : jsonStr;
-    const photos = [a.photo_url, a.photo_url2, a.photo_url3].filter(Boolean);
+    const photos = [a.photo_url, a.photo_url2, a.photo_url3].map(safeUrl).filter(Boolean);
     const photosHtml = photos.length > 0
-        ? `<div class="flex flex-col gap-3">${photos.map(u => `<img loading="lazy" decoding="async" src="${u}" alt="" class="w-full rounded-xl object-cover">`).join("")}</div>`
+        ? `<div class="flex flex-col gap-3">${photos.map(u => `<img loading="lazy" decoding="async" src="${escapeHtml(u)}" alt="" class="w-full rounded-xl object-cover">`).join("")}</div>`
         : "";
     document.getElementById("activity-modal-date").textContent = formatActivityDate(a.activity_date);
     document.getElementById("activity-modal-title").textContent = a.title || "";
     document.getElementById("activity-modal-photos").innerHTML = photosHtml;
-    const videoHtml = a.video_url
-        ? `<a href="${a.video_url}" target="_blank" rel="noopener noreferrer" class="mt-4 flex items-center gap-2 text-sm font-bold text-orange-500 hover:text-orange-600 underline underline-offset-2">
+    const videoHtml = safeUrl(a.video_url)
+        ? `<a href="${attrUrl(a.video_url)}" target="_blank" rel="noopener noreferrer" class="mt-4 flex items-center gap-2 text-sm font-bold text-orange-500 hover:text-orange-600 underline underline-offset-2">
                <i class="fa-solid fa-circle-play text-lg"></i>動画を見る
            </a>`
         : "";
     document.getElementById("activity-modal-content").innerHTML =
-        `<p class="whitespace-pre-line text-gray-700 text-sm leading-relaxed">${a.content || ""}</p>${videoHtml}`;
+        `<p class="whitespace-pre-line text-gray-700 text-sm leading-relaxed">${escapeHtml(a.content)}</p>${videoHtml}`;
     document.getElementById("activity-modal").classList.remove("hidden");
     document.body.style.overflow = "hidden";
 }
@@ -324,17 +324,17 @@ async function loadAnnouncements() {
     const sizeMap = { xs: "0.75rem", sm: "0.875rem", base: "1rem", lg: "1.125rem", xl: "1.25rem", "2xl": "1.5rem" };
     const LINE_LIMIT = 5;
     container.innerHTML = data.map(function(a, idx) {
-        const titleStyle = "color:" + (a.title_color || "#1f2937") + ";font-size:" + (sizeMap[a.title_size] || "1.125rem");
-        const contentStyle = "color:" + (a.content_color || "#4b5563") + ";font-size:" + (sizeMap[a.content_size] || "0.875rem");
+        const titleStyle = "color:" + safeColor(a.title_color, "#1f2937") + ";font-size:" + (sizeMap[a.title_size] || "1.125rem");
+        const contentStyle = "color:" + safeColor(a.content_color, "#4b5563") + ";font-size:" + (sizeMap[a.content_size] || "0.875rem");
         const lines = (a.content || "").split("\n");
         const truncated = lines.slice(0, LINE_LIMIT).join("\n");
         const needsMore = lines.length > LINE_LIMIT;
         return `<div class="bg-white rounded-xl shadow border border-gray-100 overflow-hidden flex flex-col">
-            ${a.image_url ? `<img loading="lazy" decoding="async" src="${a.image_url}" alt="${a.title}" class="w-full h-44 object-cover">` : ""}
+            ${safeUrl(a.image_url) ? `<img loading="lazy" decoding="async" src="${attrUrl(a.image_url)}" alt="${escapeHtml(a.title)}" class="w-full h-44 object-cover">` : ""}
             <div class="p-5 flex flex-col flex-1">
-                <p class="text-xs text-gray-400 mb-2">${a.published_date}</p>
-                <h3 class="font-bold mb-3 leading-snug" style="${titleStyle}">${a.title}</h3>
-                ${a.content ? `<p class="leading-relaxed whitespace-pre-line" style="${contentStyle}">${truncated}</p>` : ""}
+                <p class="text-xs text-gray-400 mb-2">${escapeHtml(a.published_date)}</p>
+                <h3 class="font-bold mb-3 leading-snug" style="${escapeHtml(titleStyle)}">${escapeHtml(a.title)}</h3>
+                ${a.content ? `<p class="leading-relaxed whitespace-pre-line" style="${escapeHtml(contentStyle)}">${escapeHtml(truncated)}</p>` : ""}
                 ${needsMore ? `<button onclick="openAnnouncementModal(${idx})" class="mt-3 text-left text-primary font-bold text-sm hover:underline inline-flex items-center gap-1">詳しくはこちら <i class="fa-solid fa-angle-right"></i></button>` : ""}
             </div>
         </div>`;
@@ -355,11 +355,11 @@ function openAnnouncementModal(idx) {
     contentEl.style.color = a.content_color || "#4b5563";
     contentEl.style.fontSize = sizeMap[a.content_size] || "0.875rem";
     const imgEl = document.getElementById("announcement-modal-image");
-    if (a.image_url) { imgEl.src = a.image_url; imgEl.classList.remove("hidden"); }
+    if (safeUrl(a.image_url)) { imgEl.src = safeUrl(a.image_url); imgEl.classList.remove("hidden"); }
     else { imgEl.classList.add("hidden"); }
     const linkEl = document.getElementById("announcement-modal-link");
-    if (a.link_url && a.link_title) {
-        linkEl.href = a.link_url;
+    if (safeUrl(a.link_url) && a.link_title) {
+        linkEl.href = safeUrl(a.link_url);
         linkEl.textContent = a.link_title;
         linkEl.classList.remove("hidden");
     } else { linkEl.classList.add("hidden"); }
@@ -448,15 +448,15 @@ function renderNewsList(list) {
     };
     const renderDetailRows = function(n) {
         const rows = [];
-        if (n.reception_time) rows.push(`<li><span class="font-bold text-gray-700">受付時間:</span> ${formatTimeHM(n.reception_time)}</li>`);
-        if (n.start_time) rows.push(`<li><span class="font-bold text-gray-700">開始時間:</span> ${formatTimeHM(n.start_time)}</li>`);
-        if (n.end_time) rows.push(`<li><span class="font-bold text-gray-700">終了時間:</span> ${formatTimeHM(n.end_time)}</li>`);
-        if (n.venue_name) rows.push(`<li><span class="font-bold text-gray-700">会場名:</span> ${n.venue_name}</li>`);
-        if (n.venue_address) rows.push(`<li><span class="font-bold text-gray-700">会場住所:</span> ${n.venue_address}</li>`);
-        if (n.target_audience) rows.push(`<li><span class="font-bold text-gray-700">対象者:</span> ${n.target_audience}</li>`);
-        if (n.participation_fee) rows.push(`<li><span class="font-bold text-gray-700">参加費:</span> ${n.participation_fee}</li>`);
-        if (n.application_url) {
-            rows.push(`<li><span class="font-bold text-gray-700">申込URL:</span> <a href="${n.application_url}" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline break-all">${n.application_url}</a></li>`);
+        if (n.reception_time) rows.push(`<li><span class="font-bold text-gray-700">受付時間:</span> ${escapeHtml(formatTimeHM(n.reception_time))}</li>`);
+        if (n.start_time) rows.push(`<li><span class="font-bold text-gray-700">開始時間:</span> ${escapeHtml(formatTimeHM(n.start_time))}</li>`);
+        if (n.end_time) rows.push(`<li><span class="font-bold text-gray-700">終了時間:</span> ${escapeHtml(formatTimeHM(n.end_time))}</li>`);
+        if (n.venue_name) rows.push(`<li><span class="font-bold text-gray-700">会場名:</span> ${escapeHtml(n.venue_name)}</li>`);
+        if (n.venue_address) rows.push(`<li><span class="font-bold text-gray-700">会場住所:</span> ${escapeHtml(n.venue_address)}</li>`);
+        if (n.target_audience) rows.push(`<li><span class="font-bold text-gray-700">対象者:</span> ${escapeHtml(n.target_audience)}</li>`);
+        if (n.participation_fee) rows.push(`<li><span class="font-bold text-gray-700">参加費:</span> ${escapeHtml(n.participation_fee)}</li>`);
+        if (safeUrl(n.application_url)) {
+            rows.push(`<li><span class="font-bold text-gray-700">申込URL:</span> <a href="${attrUrl(n.application_url)}" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline break-all">${escapeHtml(n.application_url)}</a></li>`);
         }
         return rows.join("");
     };
@@ -469,14 +469,14 @@ function renderNewsList(list) {
         <li class="py-2 px-2 rounded">
             <button type="button" data-news-toggle="${idx}" class="w-full py-2 flex flex-col md:flex-row md:items-center gap-2 md:gap-6 hover:bg-gray-100 transition rounded text-left">
                 <div class="flex items-center gap-4 md:w-48 shrink-0">
-                    <span class="text-sm text-gray-700 font-mono font-bold">${n.published_date}</span>
-                    <span class="${color} text-xs px-2 py-1 rounded font-bold">${n.category || ""}</span>
+                    <span class="text-sm text-gray-700 font-mono font-bold">${escapeHtml(n.published_date)}</span>
+                    <span class="${color} text-xs px-2 py-1 rounded font-bold">${escapeHtml(n.category)}</span>
                 </div>
-                <span class="text-gray-800 font-medium flex-grow">${n.title}</span>
+                <span class="text-gray-800 font-medium flex-grow">${escapeHtml(n.title)}</span>
                 <i data-news-icon="${idx}" class="fa-solid fa-chevron-down text-gray-400 text-sm transition-transform"></i>
             </button>
             <div data-news-detail="${idx}" class="hidden mt-2 mb-1 p-4 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-700 leading-relaxed">
-                ${detailContent ? `<p class="whitespace-pre-line">${detailContent}</p>` : '<p class="text-gray-400">内容は準備中です。</p>'}
+                ${detailContent ? `<p class="whitespace-pre-line">${escapeHtml(detailContent)}</p>` : '<p class="text-gray-400">内容は準備中です。</p>'}
                 ${detailRows ? `<ul class="mt-3 space-y-1">${detailRows}</ul>` : ""}
             </div>
         </li>`;
@@ -562,7 +562,7 @@ const TILE_SECTIONS = {
         <section id="policy" class="py-20 bg-white">
             <div class="container mx-auto px-4 max-w-4xl">
                 <div class="text-center mb-16">
-                    <h2 class="text-3xl font-bold section-title">${membersHeading}</h2>
+                    <h2 class="text-3xl font-bold section-title">${escapeHtml(membersHeading)}</h2>
                 </div>
                 <div id="members-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                     <p class="md:col-span-2 text-center text-gray-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>読み込み中...</p>
@@ -613,9 +613,9 @@ const TILE_SECTIONS = {
         return `
         <section class="py-16 bg-gradient-to-br from-orange-50 to-amber-50">
             <div class="container mx-auto px-4 max-w-3xl text-center">
-                <h2 class="text-2xl md:text-3xl font-black text-gray-900 mb-4">${title}</h2>
-                ${description ? `<p class="text-gray-700 mb-8 whitespace-pre-line leading-relaxed">${description}</p>` : ""}
-                <a href="${linkUrl}" class="inline-block bg-primary text-white font-bold px-8 py-4 rounded-full hover:bg-orange-700 transition shadow-md">${linkLabel}</a>
+                <h2 class="text-2xl md:text-3xl font-black text-gray-900 mb-4">${escapeHtml(title)}</h2>
+                ${description ? `<p class="text-gray-700 mb-8 whitespace-pre-line leading-relaxed">${escapeHtml(description)}</p>` : ""}
+                <a href="${attrUrl(linkUrl) || "contact.html"}" class="inline-block bg-primary text-white font-bold px-8 py-4 rounded-full hover:bg-orange-700 transition shadow-md">${escapeHtml(linkLabel)}</a>
             </div>
         </section>`;
     },
@@ -635,7 +635,7 @@ const TILE_SECTIONS = {
         return `
         <section id="election-support-${tile.id}" class="hidden py-14 bg-red-50 border-b-4 border-red-400">
             <div class="container mx-auto px-4 max-w-5xl">
-                <h2 class="text-2xl font-black text-center text-red-700 mb-10">${heading}</h2>
+                <h2 class="text-2xl font-black text-center text-red-700 mb-10">${escapeHtml(heading)}</h2>
                 <div id="election-support-${tile.id}-container" class="flex flex-wrap justify-center gap-8"></div>
             </div>
         </section>`;
@@ -742,7 +742,7 @@ function renderCalendarGrid(tileId) {
         html += '<div class="border-r border-b border-gray-200 min-h-[90px] p-1">' +
             '<div class="text-xs font-bold mb-1 ' + (isToday ? "inline-flex items-center justify-center w-5 h-5 rounded-full bg-primary text-white" : "text-gray-500") + '">' + dayNum + '</div>' +
             dayEvents.map(function(e) {
-                return '<button type="button" onclick="openCalendarEventModal(\'' + e.id + '\')" class="block w-full text-left truncate text-[11px] leading-tight px-1 py-0.5 mb-0.5 rounded hover:bg-orange-100 text-gray-700">' + (e.title || "") + '</button>';
+                return '<button type="button" onclick="openCalendarEventModal(\'' + e.id + '\')" class="block w-full text-left truncate text-[11px] leading-tight px-1 py-0.5 mb-0.5 rounded hover:bg-orange-100 text-gray-700">' + escapeHtml(e.title) + '</button>';
             }).join("") +
             '</div>';
     }
@@ -794,7 +794,7 @@ function openCalendarEventModal(eventId) {
     categoryEl.className = "text-xs px-2 py-1 rounded font-bold " + (categoryColors[found.category] || "bg-gray-100 text-gray-600");
     const photoEl = document.getElementById("calendar-event-modal-photo");
     if (photoEl) {
-        if (found.photo_url) { photoEl.src = found.photo_url; photoEl.classList.remove("hidden"); }
+        if (safeUrl(found.photo_url)) { photoEl.src = safeUrl(found.photo_url); photoEl.classList.remove("hidden"); }
         else { photoEl.classList.add("hidden"); }
     }
     document.getElementById("calendar-event-modal-date").textContent = found.published_date || "";
@@ -811,9 +811,9 @@ function openCalendarEventModal(eventId) {
     if (found.target_audience) detailRows.push("対象者: " + found.target_audience);
     if (found.participation_fee) detailRows.push("参加費: " + found.participation_fee);
     const detailsEl = document.getElementById("calendar-event-modal-details");
-    detailsEl.innerHTML = detailRows.map(function(r) { return "<li>" + r + "</li>"; }).join("");
-    if (found.application_url) {
-        detailsEl.innerHTML += '<li><a href="' + found.application_url + '" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline break-all">申込URL: ' + found.application_url + '</a></li>';
+    detailsEl.innerHTML = detailRows.map(function(r) { return "<li>" + escapeHtml(r) + "</li>"; }).join("");
+    if (safeUrl(found.application_url)) {
+        detailsEl.innerHTML += '<li><a href="' + attrUrl(found.application_url) + '" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline break-all">申込URL: ' + escapeHtml(found.application_url) + '</a></li>';
     }
     document.getElementById("calendar-event-modal").classList.remove("hidden");
     document.body.style.overflow = "hidden";
@@ -836,10 +836,10 @@ function renderCarouselSlide(tileId) {
     if (!e) return;
     slideEl.innerHTML = `
         <div onclick="openCalendarEventModal('${e.id}')" class="cursor-pointer">
-            <img src="${e.photo_url}" alt="${e.title || ""}" class="w-full h-64 sm:h-80 object-cover">
+            <img src="${attrUrl(e.photo_url)}" alt="${escapeHtml(e.title)}" class="w-full h-64 sm:h-80 object-cover">
             <div class="p-5">
-                <p class="text-xs text-gray-400 font-mono mb-1">${e.published_date || ""}</p>
-                <h3 class="font-bold text-gray-800">${e.title || ""}</h3>
+                <p class="text-xs text-gray-400 font-mono mb-1">${escapeHtml(e.published_date)}</p>
+                <h3 class="font-bold text-gray-800">${escapeHtml(e.title)}</h3>
             </div>
         </div>
     `;
@@ -915,19 +915,19 @@ async function loadEventHighlightTile(tile) {
         return m ? m[1].padStart(2, "0") + ":" + m[2] : text;
     };
     const detailRows = [];
-    if (picked.start_time) detailRows.push(`<li><span class="font-bold text-gray-700">開始時間:</span> ${formatTimeHM(picked.start_time)}</li>`);
-    if (picked.venue_name) detailRows.push(`<li><span class="font-bold text-gray-700">会場名:</span> ${picked.venue_name}</li>`);
-    if (picked.venue_address) detailRows.push(`<li><span class="font-bold text-gray-700">会場住所:</span> ${picked.venue_address}</li>`);
-    if (picked.participation_fee) detailRows.push(`<li><span class="font-bold text-gray-700">参加費:</span> ${picked.participation_fee}</li>`);
-    const applyHtml = picked.application_url
-        ? `<a href="${picked.application_url}" target="_blank" rel="noopener noreferrer" class="inline-block mt-6 bg-primary text-white font-bold px-8 py-3 rounded-full hover:bg-orange-700 transition">お申し込みはこちら</a>`
+    if (picked.start_time) detailRows.push(`<li><span class="font-bold text-gray-700">開始時間:</span> ${escapeHtml(formatTimeHM(picked.start_time))}</li>`);
+    if (picked.venue_name) detailRows.push(`<li><span class="font-bold text-gray-700">会場名:</span> ${escapeHtml(picked.venue_name)}</li>`);
+    if (picked.venue_address) detailRows.push(`<li><span class="font-bold text-gray-700">会場住所:</span> ${escapeHtml(picked.venue_address)}</li>`);
+    if (picked.participation_fee) detailRows.push(`<li><span class="font-bold text-gray-700">参加費:</span> ${escapeHtml(picked.participation_fee)}</li>`);
+    const applyHtml = safeUrl(picked.application_url)
+        ? `<a href="${attrUrl(picked.application_url)}" target="_blank" rel="noopener noreferrer" class="inline-block mt-6 bg-primary text-white font-bold px-8 py-3 rounded-full hover:bg-orange-700 transition">お申し込みはこちら</a>`
         : "";
     container.innerHTML = `
         <div class="bg-gray-50 rounded-2xl shadow-inner p-8 text-center">
             <p class="text-sm text-orange-500 font-bold mb-2">注目のイベント</p>
-            <p class="text-sm text-gray-500 font-mono mb-3">${picked.published_date}</p>
-            <h2 class="text-2xl font-black text-gray-900 mb-4">${picked.title}</h2>
-            ${picked.content ? `<p class="text-gray-700 leading-relaxed whitespace-pre-line text-left max-w-xl mx-auto mb-4">${picked.content}</p>` : ""}
+            <p class="text-sm text-gray-500 font-mono mb-3">${escapeHtml(picked.published_date)}</p>
+            <h2 class="text-2xl font-black text-gray-900 mb-4">${escapeHtml(picked.title)}</h2>
+            ${picked.content ? `<p class="text-gray-700 leading-relaxed whitespace-pre-line text-left max-w-xl mx-auto mb-4">${escapeHtml(picked.content)}</p>` : ""}
             ${detailRows.length ? `<ul class="text-left max-w-xl mx-auto space-y-1 text-sm text-gray-600">${detailRows.join("")}</ul>` : ""}
             ${applyHtml}
         </div>
@@ -953,11 +953,11 @@ async function loadElectionSupportTile(tile) {
         const electionLabel = [m.election_district, m.election_type].filter(Boolean).join(" ");
         return `
         <div class="bg-white rounded-2xl shadow-lg overflow-hidden border-2 border-red-200 text-center w-72">
-            ${m.photo_url ? `<img loading="lazy" decoding="async" src="${m.photo_url}" alt="${m.name}" class="w-full h-56 object-cover object-top">` : `<div class="w-full h-56 bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-user text-5xl text-gray-300"></i></div>`}
+            ${safeUrl(m.photo_url) ? `<img loading="lazy" decoding="async" src="${attrUrl(m.photo_url)}" alt="${escapeHtml(m.name)}" class="w-full h-56 object-cover object-top">` : `<div class="w-full h-56 bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-user text-5xl text-gray-300"></i></div>`}
             <div class="p-5">
                 ${voteDateLabel ? `<div class="inline-block bg-red-600 text-white text-sm font-bold px-4 py-2 rounded-lg mb-3">投票日　${voteDateLabel}</div>` : ""}
-                ${electionLabel ? `<p class="text-gray-600 font-bold text-sm mb-2">${electionLabel}</p>` : ""}
-                <h3 class="text-xl font-black text-gray-800">${m.name}</h3>
+                ${electionLabel ? `<p class="text-gray-600 font-bold text-sm mb-2">${escapeHtml(electionLabel)}</p>` : ""}
+                <h3 class="text-xl font-black text-gray-800">${escapeHtml(m.name)}</h3>
             </div>
         </div>`;
     }).join("");
