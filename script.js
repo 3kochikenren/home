@@ -52,7 +52,7 @@ function renderPublicOfficerCard(item, roleText) {
     const content = item.content ? `<p class="text-xs text-gray-600 leading-relaxed mt-2 text-left">${item.content}</p>` : "";
     return `
         <article class="w-40 sm:w-64 flex-shrink-0 bg-white rounded-xl shadow-sm border border-orange-100 p-4 text-center">
-            <img src="${photo}" alt="${name}" class="w-28 h-28 rounded-full object-cover mx-auto mb-3 border-4 border-orange-100 shadow-sm">
+            <img loading="lazy" decoding="async" src="${photo}" alt="${name}" class="w-28 h-28 rounded-full object-cover mx-auto mb-3 border-4 border-orange-100 shadow-sm">
             <p class="text-xs font-bold text-orange-500 mb-1">${roleText}</p>
             <h3 class="text-base font-black text-gray-900 leading-tight">${name}</h3>
             ${content}
@@ -173,7 +173,7 @@ async function loadMembers() {
         }));
         return `
         <div class="hover-card bg-white border border-gray-100 rounded-xl p-4 shadow-md text-center cursor-pointer" onclick="openMemberModal(decodeURIComponent('${data}'))">
-            <img src="${m.photo_url || 'https://placehold.co/200x200/f97316/ffffff?text=議員写真'}"
+            <img loading="lazy" decoding="async" src="${m.photo_url || 'https://placehold.co/200x200/f97316/ffffff?text=議員写真'}"
                  alt="${m.name}" class="w-20 h-20 rounded-full object-cover mx-auto mb-3 border-2 border-orange-100">
             <h3 class="text-base font-bold text-gray-800 mb-1">${m.name}</h3>
             <p class="text-secondary font-medium text-xs mb-2">${m.role || ""}</p>
@@ -191,7 +191,7 @@ async function loadMembers() {
             </div>
             ` : ""}
             <div class="relative mx-auto mb-5 w-44 h-44">
-                <img src="${m.photo_url || 'https://placehold.co/220x220/f97316/ffffff?text=候補者写真'}"
+                <img loading="lazy" decoding="async" src="${m.photo_url || 'https://placehold.co/220x220/f97316/ffffff?text=候補者写真'}"
                      alt="${m.name}" class="w-44 h-44 rounded-full object-cover mx-auto border-[6px] border-white shadow-xl ring-4 ring-red-300">
             </div>
             <p class="text-xs font-black tracking-widest text-red-700 mb-2">公認候補者</p>
@@ -253,7 +253,7 @@ async function loadActivities() {
     container.innerHTML = activities.map(a => {
         const thumb = a.photo_url || a.photo_url2 || a.photo_url3 || "";
         const imgHtml = thumb
-            ? `<img src="${thumb}" alt="${a.title}" class="w-full h-48 object-cover">`
+            ? `<img loading="lazy" decoding="async" src="${thumb}" alt="${a.title}" class="w-full h-48 object-cover">`
             : `<div class="w-full h-48 bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-image text-4xl text-gray-300"></i></div>`;
         const dataAttr = encodeURIComponent(JSON.stringify(a));
         return `
@@ -288,7 +288,7 @@ function openActivityModal(jsonStr) {
     const a = typeof jsonStr === "string" ? JSON.parse(jsonStr) : jsonStr;
     const photos = [a.photo_url, a.photo_url2, a.photo_url3].filter(Boolean);
     const photosHtml = photos.length > 0
-        ? `<div class="flex flex-col gap-3">${photos.map(u => `<img src="${u}" alt="" class="w-full rounded-xl object-cover">`).join("")}</div>`
+        ? `<div class="flex flex-col gap-3">${photos.map(u => `<img loading="lazy" decoding="async" src="${u}" alt="" class="w-full rounded-xl object-cover">`).join("")}</div>`
         : "";
     document.getElementById("activity-modal-date").textContent = formatActivityDate(a.activity_date);
     document.getElementById("activity-modal-title").textContent = a.title || "";
@@ -330,7 +330,7 @@ async function loadAnnouncements() {
         const truncated = lines.slice(0, LINE_LIMIT).join("\n");
         const needsMore = lines.length > LINE_LIMIT;
         return `<div class="bg-white rounded-xl shadow border border-gray-100 overflow-hidden flex flex-col">
-            ${a.image_url ? `<img src="${a.image_url}" alt="${a.title}" class="w-full h-44 object-cover">` : ""}
+            ${a.image_url ? `<img loading="lazy" decoding="async" src="${a.image_url}" alt="${a.title}" class="w-full h-44 object-cover">` : ""}
             <div class="p-5 flex flex-col flex-1">
                 <p class="text-xs text-gray-400 mb-2">${a.published_date}</p>
                 <h3 class="font-bold mb-3 leading-snug" style="${titleStyle}">${a.title}</h3>
@@ -953,7 +953,7 @@ async function loadElectionSupportTile(tile) {
         const electionLabel = [m.election_district, m.election_type].filter(Boolean).join(" ");
         return `
         <div class="bg-white rounded-2xl shadow-lg overflow-hidden border-2 border-red-200 text-center w-72">
-            ${m.photo_url ? `<img src="${m.photo_url}" alt="${m.name}" class="w-full h-56 object-cover object-top">` : `<div class="w-full h-56 bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-user text-5xl text-gray-300"></i></div>`}
+            ${m.photo_url ? `<img loading="lazy" decoding="async" src="${m.photo_url}" alt="${m.name}" class="w-full h-56 object-cover object-top">` : `<div class="w-full h-56 bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-user text-5xl text-gray-300"></i></div>`}
             <div class="p-5">
                 ${voteDateLabel ? `<div class="inline-block bg-red-600 text-white text-sm font-bold px-4 py-2 rounded-lg mb-3">投票日　${voteDateLabel}</div>` : ""}
                 ${electionLabel ? `<p class="text-gray-600 font-bold text-sm mb-2">${electionLabel}</p>` : ""}

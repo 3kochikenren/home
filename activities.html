@@ -118,7 +118,7 @@
             status.textContent = `全${total}件中 ${start + 1}〜${Math.min(end, total)}件を表示`;
             list.innerHTML = pageItems.map(a => `
                 <article class="bg-white rounded-lg shadow overflow-hidden hover-card">
-                    <img src="${a.photo_url || 'https://placehold.co/400x250/e5e7eb/6b7280?text=Activity+Image'}"
+                    <img loading="lazy" decoding="async" src="${a.photo_url || 'https://placehold.co/400x250/e5e7eb/6b7280?text=Activity+Image'}"
                          alt="${a.title || ''}" class="w-full h-48 object-cover">
                     <div class="p-6">
                         <span class="text-xs text-gray-500 font-mono mb-2 block">${a.activity_date || ''}</span>

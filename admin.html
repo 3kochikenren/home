@@ -779,15 +779,44 @@ async function dbDelete(table, id) {
     if (!r.ok) { await reportError(r, "削除エラー"); return false; }
     return true;
 }
+// 画像の配信量を抑えるため、送信前に長辺1600pxまで縮小して再圧縮する。
+// 対象外の形式(GIFなど)、読み込めない画像、小さくならない場合は元のファイルを送る。
+const IMAGE_MAX_EDGE = 1600;
+const IMAGE_QUALITY = 0.82;
+async function shrinkImage(file) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return file;
+    try {
+        // from-image: スマホ写真の向き情報を反映する
+        const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+        const scale = Math.min(1, IMAGE_MAX_EDGE / Math.max(bmp.width, bmp.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bmp.width * scale));
+        canvas.height = Math.max(1, Math.round(bmp.height * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+        bmp.close();
+        // PNG/WebPは透明部分を保てるWebPにする
+        const type = file.type === "image/jpeg" ? "image/jpeg" : "image/webp";
+        const blob = await new Promise(function(resolve) { canvas.toBlob(resolve, type, IMAGE_QUALITY); });
+        return blob && blob.size < file.size ? blob : file;
+    } catch (e) {
+        console.warn("画像を縮小できないため、元のまま送ります", e);
+        return file;
+    }
+}
 async function uploadPhoto(file) {
     const hdrs = await getAuthHdrs();
     if (!hdrs) return null;
-    const ext = file.name.split(".").pop();
+    const image = await shrinkImage(file);
+    const exts = { "image/jpeg": "jpeg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
+    const ext = exts[image.type] || file.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g, "");
     const fileName = Date.now() + "." + ext;
     const r = await fetch(STORAGE_URL + "/object/images/" + fileName, {
         method: "POST",
-        headers: Object.assign({}, hdrs, { "Content-Type": file.type }),
-        body: file
+        // ファイル名は毎回変わるので、端末に長期保存させてよい
+        headers: Object.assign({}, hdrs, { "Content-Type": image.type, "cache-control": "max-age=31536000" }),
+        body: image
     });
     if (!r.ok) { await reportError(r, "画像アップロード失敗"); return null; }
     return STORAGE_URL + "/object/public/images/" + fileName;
@@ -878,7 +907,7 @@ function greetingPreviewCard(item, group, options) {
         ? '<button onclick="openGreetingModal(\'' + group.id + '\', null, \'' + roleText + '\')" class="viewer-hide w-full bg-orange-500 text-white text-xs font-bold py-2 rounded-lg hover:bg-orange-600">追加する</button>'
         : '<div class="viewer-hide flex gap-2 mt-2 w-full"><button onclick="editGreeting(\'' + item.id + '\')" class="flex-1 bg-blue-50 text-blue-600 text-xs font-bold py-2 rounded-lg hover:bg-blue-100">編集</button><button onclick="deleteGreeting(\'' + item.id + '\')" class="flex-1 bg-red-50 text-red-500 text-xs font-bold py-2 rounded-lg hover:bg-red-100">削除</button></div>';
     return '<div class="bg-gray-50 rounded-2xl border ' + (isPlaceholder ? 'border-dashed border-gray-200' : 'border-orange-100') + ' p-4 flex flex-col items-center text-center shadow-sm ' + (!isPublished ? 'opacity-60' : '') + '">' +
-        '<img src="' + photoUrl + '" class="w-20 h-20 rounded-full object-cover border-4 border-white shadow mb-3 ' + (isPlaceholder ? 'opacity-40' : '') + '">' +
+        '<img loading="lazy" decoding="async" src="' + photoUrl + '" class="w-20 h-20 rounded-full object-cover border-4 border-white shadow mb-3 ' + (isPlaceholder ? 'opacity-40' : '') + '">' +
         '<p class="text-xs font-bold text-orange-500 mb-1">' + roleText + '</p>' +
         '<p class="font-bold text-gray-800">' + nameText + '</p>' +
         (!isPlaceholder && !isPublished ? '<span class="text-[10px] font-bold text-gray-400 bg-gray-200 px-2 py-0.5 rounded-full mt-1">非表示</span>' : '') +
@@ -1251,7 +1280,7 @@ function renderCard(type, item, opts) {
                 type === "announcements" ? "📅 掲載日: " + item.published_date + "　⏰ 終了日: " + (item.end_date || "") :
                 "📅 " + item.published_date + "　🏷 " + (item.category || "");
     const thumb = (type === "members" && item.photo_url) ?
-        '<img src="' + item.photo_url + '" class="w-14 h-14 rounded-full object-cover border-2 border-orange-200 flex-shrink-0">' :
+        '<img loading="lazy" decoding="async" src="' + item.photo_url + '" class="w-14 h-14 rounded-full object-cover border-2 border-orange-200 flex-shrink-0">' :
         '<div class="w-14 h-14 rounded-full bg-orange-100 flex items-center justify-center text-orange-400 text-xl flex-shrink-0"><i class="fa-solid ' + icons[type] + '"></i></div>';
     const safeTitle = (title || "").replace(/'/g, "");
     const actionButtons = type === "members"
