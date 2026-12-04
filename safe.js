@@ -33,3 +33,11 @@ function safeColor(value, fallback) {
 function encodeForHandler(obj) {
     return encodeURIComponent(JSON.stringify(obj)).replace(/'/g, "%27");
 }
+
+// onclick="f('…')" の引用符の中に入れる文字（JavaScriptとHTMLの両方で無害にする）
+function jsArg(value) {
+    // 記号と改行はすべて \uXXXX の形にする
+    return escapeHtml(String(value == null ? "" : value).replace(/[\\'\r\n\u2028\u2029]/g, function(c) {
+        return "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0");
+    }));
+}

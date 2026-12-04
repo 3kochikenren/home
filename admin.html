@@ -461,6 +461,7 @@
     <span id="toast-msg"></span>
 </div>
 
+<script src="safe.js?v=20261204b"></script>
 <script>
 const SUPABASE_URL = "https://yaimsonvxpujfupstpsd.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlhaW1zb252eHB1amZ1cHN0cHNkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0ODEwMjksImV4cCI6MjA5NTA1NzAyOX0.2PAKyBs8z44Ft4TXigKAsRfh6zEQwdVl2KNRZojxwzk";
@@ -627,7 +628,7 @@ async function setupKenrenSwitcher() {
     if (CURRENT_ADMIN_ROLE !== "super_admin") { sel.classList.add("hidden"); return; }
     const rows = await dbFetch("kenren", "order=prefecture_name.asc&select=slug,display_name");
     sel.innerHTML = (rows || []).map(function(k) {
-        return '<option value="' + k.slug + '" ' + (k.slug === KENREN_SLUG ? "selected" : "") + '>' + k.display_name + '</option>';
+        return '<option value="' + escapeHtml(k.slug) + '" ' + (k.slug === KENREN_SLUG ? "selected" : "") + '>' + escapeHtml(k.display_name) + '</option>';
     }).join("");
     sel.classList.remove("hidden");
 }
@@ -712,12 +713,7 @@ async function reportError(r, prefix) {
     alert((prefix || "エラー") + ": " + msg);
 }
 
-// DBの値を innerHTML の文字列へ埋め込むときは必ず通す（" や < で表示が崩れる・XSSを防ぐ）
-function escapeHtml(s) {
-    return String(s == null ? "" : s)
-        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
+// DBの値を innerHTML の文字列へ埋め込むときは、safe.js の関数を必ず通す
 
 async function dbFetch(table, q) {
     try {
@@ -741,7 +737,7 @@ let cachedKenrenId = null;
 async function getCurrentKenrenId() {
     if (CURRENT_ADMIN_KENREN_ID) return CURRENT_ADMIN_KENREN_ID;
     if (cachedKenrenId) return cachedKenrenId;
-    const rows = await dbFetch("kenren", "slug=eq." + KENREN_SLUG + "&select=id&limit=1");
+    const rows = await dbFetch("kenren", "slug=eq." + encodeURIComponent(KENREN_SLUG) + "&select=id&limit=1");
     cachedKenrenId = (rows && rows[0] && rows[0].id) || null;
     return cachedKenrenId;
 }
@@ -859,7 +855,7 @@ function canWriteGreetingContent(role, group) {
 
 function greetingGroupOptions(selectedId) {
     return greetingGroupsCache.map(function(group) {
-        return '<option value="' + group.id + '" ' + (selectedId === group.id ? 'selected' : '') + '>' + group.label + '</option>';
+        return '<option value="' + group.id + '" ' + (selectedId === group.id ? 'selected' : '') + '>' + escapeHtml(group.label) + '</option>';
     }).join("");
 }
 
@@ -867,7 +863,7 @@ function greetingRoleField(group, selectedRole) {
     if (group.group_type === "fixed") {
         const slots = group.fixed_slots || [];
         return '<div class="mb-5"><label class="block text-sm font-bold text-gray-700 mb-1">役職</label><select name="role" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400">' +
-            slots.map(function(slot) { return '<option value="' + slot + '" ' + (selectedRole === slot ? 'selected' : '') + '>' + slot + '</option>'; }).join("") +
+            slots.map(function(slot) { return '<option value="' + escapeHtml(slot) + '" ' + (selectedRole === slot ? 'selected' : '') + '>' + escapeHtml(slot) + '</option>'; }).join("") +
             '</select><p class="text-xs text-gray-400 mt-2">役職の一覧は「組織構造」タブで編集できます</p></div>';
     }
     if (group.group_type === "branch") {
@@ -876,19 +872,19 @@ function greetingRoleField(group, selectedRole) {
         const otherRole = isHead ? "" : (selectedRole && selectedRole !== "役員" ? selectedRole : "");
         return '<div class="mb-5"><label class="block text-sm font-bold text-gray-700 mb-1">役職</label>' +
             '<div class="flex gap-6 bg-gray-50 rounded-xl px-4 py-3 mb-2">' +
-            '<label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="branch_role_type" value="head" ' + (isHead ? 'checked' : '') + ' onchange="onBranchRoleTypeChange(this)" class="accent-orange-500"> ' + headRole + '</label>' +
+            '<label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="branch_role_type" value="head" ' + (isHead ? 'checked' : '') + ' onchange="onBranchRoleTypeChange(this)" class="accent-orange-500"> ' + escapeHtml(headRole) + '</label>' +
             '<label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="branch_role_type" value="other" ' + (!isHead ? 'checked' : '') + ' onchange="onBranchRoleTypeChange(this)" class="accent-orange-500"> その他</label>' +
             '</div>' +
-            '<input type="hidden" name="role" id="branch-role-value" data-head-role="' + headRole + '" value="' + (isHead ? headRole : (otherRole || '')) + '">' +
+            '<input type="hidden" name="role" id="branch-role-value" data-head-role="' + escapeHtml(headRole) + '" value="' + escapeHtml(isHead ? headRole : (otherRole || '')) + '">' +
             '<div id="branch-other-input" class="' + (isHead ? 'hidden' : '') + '">' +
-            '<input type="text" id="branch-other-text" value="' + otherRole + '" placeholder="例：副支部長、会計担当" ' +
+            '<input type="text" id="branch-other-text" value="' + escapeHtml(otherRole) + '" placeholder="例：副支部長、会計担当" ' +
             'oninput="document.getElementById(\'branch-role-value\').value=this.value; updateGreetingContentVisibility();" ' +
             'class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400">' +
             '</div>' +
-            '<p class="text-xs text-gray-400 mt-2">' + headRole + 'だけが挨拶文を入力できます</p></div>';
+            '<p class="text-xs text-gray-400 mt-2">' + escapeHtml(headRole) + 'だけが挨拶文を入力できます</p></div>';
     }
     return '<div class="mb-5"><label class="block text-sm font-bold text-gray-700 mb-1">役職</label>' +
-        '<input type="text" name="role" value="' + (selectedRole || "県連役員") + '" placeholder="例：広報担当、会計担当" ' +
+        '<input type="text" name="role" value="' + escapeHtml(selectedRole || "県連役員") + '" placeholder="例：広報担当、会計担当" ' +
         'class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400">' +
         '<p class="text-xs text-gray-400 mt-2">県連役員内の具体的な役職名を入力してください</p></div>';
 }
@@ -896,20 +892,20 @@ function greetingRoleField(group, selectedRole) {
 function greetingPreviewCard(item, group, options) {
     const isPlaceholder = options && options.placeholder;
     const roleText = options && options.roleText ? options.roleText : normalizeGreetingRole(item.role, group);
-    const content = !isPlaceholder && item.content ? '<p class="text-xs text-gray-600 leading-relaxed mt-2 line-clamp-3">' + item.content + '</p>' : '';
+    const content = !isPlaceholder && item.content ? '<p class="text-xs text-gray-600 leading-relaxed mt-2 line-clamp-3">' + escapeHtml(item.content) + '</p>' : '';
     const nameText = isPlaceholder ? '未登録' : (item.name || '');
-    const photoUrl = isPlaceholder ? 'https://placehold.co/120x120/f3f4f6/9ca3af?text=未登録' : (item.photo_url || 'https://placehold.co/120x120/fff7ed/f97316?text=写真');
+    const photoUrl = isPlaceholder ? 'https://placehold.co/120x120/f3f4f6/9ca3af?text=未登録' : (safeUrl(item.photo_url) || 'https://placehold.co/120x120/fff7ed/f97316?text=写真');
     const isPublished = isPlaceholder || item.is_published !== false;
     const publishToggle = isPlaceholder ? '' :
         '<label class="viewer-hide flex items-center gap-2 text-xs text-gray-500 mt-3 cursor-pointer">' +
         '<input type="checkbox" ' + (isPublished ? "checked" : "") + ' onchange="toggleGreetingPublished(\'' + item.id + '\', this.checked)" class="w-4 h-4 accent-orange-500">トップページに表示する</label>';
     const actionButtons = isPlaceholder
-        ? '<button onclick="openGreetingModal(\'' + group.id + '\', null, \'' + roleText + '\')" class="viewer-hide w-full bg-orange-500 text-white text-xs font-bold py-2 rounded-lg hover:bg-orange-600">追加する</button>'
+        ? '<button onclick="openGreetingModal(\'' + group.id + '\', null, \'' + jsArg(roleText) + '\')" class="viewer-hide w-full bg-orange-500 text-white text-xs font-bold py-2 rounded-lg hover:bg-orange-600">追加する</button>'
         : '<div class="viewer-hide flex gap-2 mt-2 w-full"><button onclick="editGreeting(\'' + item.id + '\')" class="flex-1 bg-blue-50 text-blue-600 text-xs font-bold py-2 rounded-lg hover:bg-blue-100">編集</button><button onclick="deleteGreeting(\'' + item.id + '\')" class="flex-1 bg-red-50 text-red-500 text-xs font-bold py-2 rounded-lg hover:bg-red-100">削除</button></div>';
     return '<div class="bg-gray-50 rounded-2xl border ' + (isPlaceholder ? 'border-dashed border-gray-200' : 'border-orange-100') + ' p-4 flex flex-col items-center text-center shadow-sm ' + (!isPublished ? 'opacity-60' : '') + '">' +
-        '<img loading="lazy" decoding="async" src="' + photoUrl + '" class="w-20 h-20 rounded-full object-cover border-4 border-white shadow mb-3 ' + (isPlaceholder ? 'opacity-40' : '') + '">' +
-        '<p class="text-xs font-bold text-orange-500 mb-1">' + roleText + '</p>' +
-        '<p class="font-bold text-gray-800">' + nameText + '</p>' +
+        '<img loading="lazy" decoding="async" src="' + escapeHtml(photoUrl) + '" class="w-20 h-20 rounded-full object-cover border-4 border-white shadow mb-3 ' + (isPlaceholder ? 'opacity-40' : '') + '">' +
+        '<p class="text-xs font-bold text-orange-500 mb-1">' + escapeHtml(roleText) + '</p>' +
+        '<p class="font-bold text-gray-800">' + escapeHtml(nameText) + '</p>' +
         (!isPlaceholder && !isPublished ? '<span class="text-[10px] font-bold text-gray-400 bg-gray-200 px-2 py-0.5 rounded-full mt-1">非表示</span>' : '') +
         content +
         publishToggle +
@@ -1066,17 +1062,17 @@ async function loadFacilitiesTable() {
         const addr = [f.address_pref, f.address_city, f.address_other].filter(Boolean).join(" ");
         return '<tr class="hover:bg-gray-50">' +
             '<td class="px-3 py-2">' + badge + '</td>' +
-            '<td class="px-3 py-2 font-medium text-gray-800 whitespace-nowrap">' + (f.facility_name || "") + '</td>' +
-            '<td class="px-3 py-2 text-gray-600 whitespace-nowrap">' + (f.category || "") + '</td>' +
-            '<td class="px-3 py-2 text-gray-600 text-xs">' + addr + '</td>' +
-            '<td class="px-3 py-2 text-gray-600 whitespace-nowrap">' + (f.phone || "") + '</td>' +
-            '<td class="px-3 py-2 text-gray-600 whitespace-nowrap">' + (f.contact_person || "") + '</td>' +
-            '<td class="px-3 py-2 text-gray-600 whitespace-nowrap">' + (f.status || "") + '</td>' +
-            '<td class="px-3 py-2 text-gray-600 whitespace-nowrap">' + (f.contact_member || "") + '</td>' +
-            '<td class="px-3 py-2 text-gray-500 text-xs max-w-xs truncate">' + (f.notes || "") + '</td>' +
+            '<td class="px-3 py-2 font-medium text-gray-800 whitespace-nowrap">' + escapeHtml(f.facility_name) + '</td>' +
+            '<td class="px-3 py-2 text-gray-600 whitespace-nowrap">' + escapeHtml(f.category) + '</td>' +
+            '<td class="px-3 py-2 text-gray-600 text-xs">' + escapeHtml(addr) + '</td>' +
+            '<td class="px-3 py-2 text-gray-600 whitespace-nowrap">' + escapeHtml(f.phone) + '</td>' +
+            '<td class="px-3 py-2 text-gray-600 whitespace-nowrap">' + escapeHtml(f.contact_person) + '</td>' +
+            '<td class="px-3 py-2 text-gray-600 whitespace-nowrap">' + escapeHtml(f.status) + '</td>' +
+            '<td class="px-3 py-2 text-gray-600 whitespace-nowrap">' + escapeHtml(f.contact_member) + '</td>' +
+            '<td class="px-3 py-2 text-gray-500 text-xs max-w-xs truncate">' + escapeHtml(f.notes) + '</td>' +
             '<td class="px-3 py-2 whitespace-nowrap viewer-hide">' +
                 '<button onclick="openFacilityModal(' + f.id + ')" class="text-blue-600 hover:text-blue-800 text-xs font-bold mr-2"><i class="fa-solid fa-pen mr-1"></i>編集</button>' +
-                '<button onclick="deleteFacility(' + f.id + ',\'' + (f.facility_name||"").replace(/'/g,"") + '\')" class="text-red-500 hover:text-red-700 text-xs font-bold"><i class="fa-solid fa-trash mr-1"></i>削除</button>' +
+                '<button onclick="deleteFacility(' + f.id + ',\'' + jsArg(f.facility_name) + '\')" class="text-red-500 hover:text-red-700 text-xs font-bold"><i class="fa-solid fa-trash mr-1"></i>削除</button>' +
             '</td></tr>';
     }).join("");
     applyRoleUI();
@@ -1103,23 +1099,23 @@ async function openFacilityModal(id) {
         '<div class="mb-4"><label class="block text-sm font-bold text-gray-700 mb-1">区分</label>' +
         '<select name="category" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400">' + catOpts + '</select></div></div>' +
         '<div class="mb-4"><label class="block text-sm font-bold text-gray-700 mb-1">施設名 ※必須</label>' +
-        '<input type="text" name="facility_name" value="'+(d.facility_name||"")+'" required class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400"></div>' +
+        '<input type="text" name="facility_name" value="'+escapeHtml(d.facility_name)+'" required class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400"></div>' +
         '<div class="grid grid-cols-3 gap-3 mb-4">' +
-        '<div><label class="block text-sm font-bold text-gray-700 mb-1">〒</label><input type="text" name="postal_code" value="'+(d.postal_code||"")+'" placeholder="000-0000" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
-        '<div><label class="block text-sm font-bold text-gray-700 mb-1">県名</label><input type="text" name="address_pref" value="'+(d.address_pref||"")+'" placeholder="高知県" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
-        '<div><label class="block text-sm font-bold text-gray-700 mb-1">市区郡名</label><input type="text" name="address_city" value="'+(d.address_city||"")+'" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div></div>' +
+        '<div><label class="block text-sm font-bold text-gray-700 mb-1">〒</label><input type="text" name="postal_code" value="'+escapeHtml(d.postal_code)+'" placeholder="000-0000" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
+        '<div><label class="block text-sm font-bold text-gray-700 mb-1">県名</label><input type="text" name="address_pref" value="'+escapeHtml(d.address_pref)+'" placeholder="高知県" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
+        '<div><label class="block text-sm font-bold text-gray-700 mb-1">市区郡名</label><input type="text" name="address_city" value="'+escapeHtml(d.address_city)+'" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div></div>' +
         '<div class="mb-4"><label class="block text-sm font-bold text-gray-700 mb-1">住所他</label>' +
-        '<input type="text" name="address_other" value="'+(d.address_other||"")+'" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400"></div>' +
+        '<input type="text" name="address_other" value="'+escapeHtml(d.address_other)+'" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400"></div>' +
         '<div class="grid grid-cols-2 gap-4 mb-4">' +
-        '<div><label class="block text-sm font-bold text-gray-700 mb-1">電話番号</label><input type="text" name="phone" value="'+(d.phone||"")+'" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
-        '<div><label class="block text-sm font-bold text-gray-700 mb-1">担当者</label><input type="text" name="contact_person" value="'+(d.contact_person||"")+'" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div></div>' +
+        '<div><label class="block text-sm font-bold text-gray-700 mb-1">電話番号</label><input type="text" name="phone" value="'+escapeHtml(d.phone)+'" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
+        '<div><label class="block text-sm font-bold text-gray-700 mb-1">担当者</label><input type="text" name="contact_person" value="'+escapeHtml(d.contact_person)+'" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div></div>' +
         '<div class="grid grid-cols-2 gap-4 mb-4">' +
-        '<div><label class="block text-sm font-bold text-gray-700 mb-1">状況</label><input type="text" name="status" value="'+(d.status||"")+'" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
-        '<div><label class="block text-sm font-bold text-gray-700 mb-1">接触党員</label><input type="text" name="contact_member" value="'+(d.contact_member||"")+'" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div></div>' +
+        '<div><label class="block text-sm font-bold text-gray-700 mb-1">状況</label><input type="text" name="status" value="'+escapeHtml(d.status)+'" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
+        '<div><label class="block text-sm font-bold text-gray-700 mb-1">接触党員</label><input type="text" name="contact_member" value="'+escapeHtml(d.contact_member)+'" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div></div>' +
         '<div class="mb-4"><label class="block text-sm font-bold text-gray-700 mb-1">拒否理由</label>' +
-        '<input type="text" name="rejection_reason" value="'+(d.rejection_reason||"")+'" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400"></div>' +
+        '<input type="text" name="rejection_reason" value="'+escapeHtml(d.rejection_reason)+'" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400"></div>' +
         '<div class="mb-5"><label class="block text-sm font-bold text-gray-700 mb-1">備考</label>' +
-        '<textarea name="notes" rows="2" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400">'+(d.notes||"")+'</textarea></div>' +
+        '<textarea name="notes" rows="2" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400">'+escapeHtml(d.notes)+'</textarea></div>' +
         '<div class="flex gap-3"><button type="submit" class="flex-1 bg-orange-500 text-white font-bold py-3 rounded-xl hover:bg-orange-600">保存する</button>' +
         '<button type="button" onclick="closeFacilityModal()" class="flex-1 bg-gray-100 text-gray-600 font-bold py-3 rounded-xl">キャンセル</button></div>' +
         '</form>';
@@ -1182,11 +1178,11 @@ async function loadPlacementForm(issueId, title, date) {
             : '<span class="text-red-500 font-bold text-xs">No</span>';
         return '<tr class="hover:bg-gray-50">' +
             '<td class="px-3 py-2">' + badge + '</td>' +
-            '<td class="px-3 py-2 font-medium text-gray-800">' + (f.facility_name||"") + '</td>' +
-            '<td class="px-3 py-2 text-gray-500 text-xs">' + (f.category||"") + '</td>' +
-            '<td class="px-3 py-2 text-gray-500 text-xs">' + (f.postal_code||"") + '</td>' +
+            '<td class="px-3 py-2 font-medium text-gray-800">' + escapeHtml(f.facility_name) + '</td>' +
+            '<td class="px-3 py-2 text-gray-500 text-xs">' + escapeHtml(f.category) + '</td>' +
+            '<td class="px-3 py-2 text-gray-500 text-xs">' + escapeHtml(f.postal_code) + '</td>' +
             '<td class="px-3 py-2"><input type="checkbox" data-fid="'+f.id+'" class="placement-check w-5 h-5 accent-orange-500" '+checked+'></td>' +
-            '<td class="px-3 py-2"><input type="text" data-fid="'+f.id+'" class="placement-note border border-gray-200 rounded px-2 py-1 text-xs w-32" value="'+notes+'" placeholder="備考"></td>' +
+            '<td class="px-3 py-2"><input type="text" data-fid="'+f.id+'" class="placement-note border border-gray-200 rounded px-2 py-1 text-xs w-32" value="'+escapeHtml(notes)+'" placeholder="備考"></td>' +
             '</tr>';
     }).join("");
     formArea.classList.remove("hidden");
@@ -1230,12 +1226,12 @@ async function loadPlacementMatrix() {
     matHead.innerHTML = '<tr class="bg-orange-50">' +
         '<th class="px-3 py-2 text-left text-gray-600 font-bold">施設名</th>' +
         '<th class="px-3 py-2 text-left text-gray-600 font-bold">区分</th>' +
-        issues.map(function(iss) { return '<th class="px-3 py-2 text-center text-gray-600 font-bold whitespace-nowrap"><div>' + iss.title + '</div><div class="text-xs font-normal text-gray-400">' + (iss.issue_date||"") + '</div><button onclick="loadPlacementForm('+iss.id+',\''+iss.title+'\',\''+iss.issue_date+'\')" class="text-xs text-orange-500 hover:underline mt-1">編集</button></th>'; }).join("") +
+        issues.map(function(iss) { return '<th class="px-3 py-2 text-center text-gray-600 font-bold whitespace-nowrap"><div>' + escapeHtml(iss.title) + '</div><div class="text-xs font-normal text-gray-400">' + escapeHtml(iss.issue_date) + '</div><button onclick="loadPlacementForm('+iss.id+',\''+jsArg(iss.title)+'\',\''+jsArg(iss.issue_date)+'\')" class="text-xs text-orange-500 hover:underline mt-1">編集</button></th>'; }).join("") +
         '</tr>';
     matBody.innerHTML = facilities.map(function(f) {
         return '<tr class="hover:bg-gray-50">' +
-            '<td class="px-3 py-2 font-medium text-gray-800 whitespace-nowrap">' + (f.facility_name||"") + '</td>' +
-            '<td class="px-3 py-2 text-gray-500 text-xs whitespace-nowrap">' + (f.category||"") + '</td>' +
+            '<td class="px-3 py-2 font-medium text-gray-800 whitespace-nowrap">' + escapeHtml(f.facility_name) + '</td>' +
+            '<td class="px-3 py-2 text-gray-500 text-xs whitespace-nowrap">' + escapeHtml(f.category) + '</td>' +
             issues.map(function(iss) {
                 const placed = pMap[f.id + "_" + iss.id];
                 return '<td class="px-3 py-2 text-center">' + (placed === true ? '<span class="text-green-600 font-bold text-lg">✓</span>' : placed === false ? '<span class="text-red-400 text-sm">―</span>' : '<span class="text-gray-300 text-sm">―</span>') + '</td>';
@@ -1280,9 +1276,9 @@ function renderCard(type, item, opts) {
                 type === "announcements" ? "📅 掲載日: " + item.published_date + "　⏰ 終了日: " + (item.end_date || "") :
                 "📅 " + item.published_date + "　🏷 " + (item.category || "");
     const thumb = (type === "members" && item.photo_url) ?
-        '<img loading="lazy" decoding="async" src="' + item.photo_url + '" class="w-14 h-14 rounded-full object-cover border-2 border-orange-200 flex-shrink-0">' :
+        '<img loading="lazy" decoding="async" src="' + attrUrl(item.photo_url) + '" class="w-14 h-14 rounded-full object-cover border-2 border-orange-200 flex-shrink-0">' :
         '<div class="w-14 h-14 rounded-full bg-orange-100 flex items-center justify-center text-orange-400 text-xl flex-shrink-0"><i class="fa-solid ' + icons[type] + '"></i></div>';
-    const safeTitle = (title || "").replace(/'/g, "");
+    const safeTitle = jsArg(title);
     const actionButtons = type === "members"
         ? ('<button onclick="editItem(\'' + type + '\',\'' + item.id + '\')" class="viewer-hide bg-blue-50 text-blue-600 px-4 py-2 rounded-lg font-bold text-sm hover:bg-blue-100"><i class="fa-solid fa-pen mr-1"></i>編集</button>' +
            (showDeletedMembers
@@ -1296,7 +1292,7 @@ function renderCard(type, item, opts) {
         '<button onclick="moveMemberOrder(\'' + item.id + '\', \'' + (opts.nextId || "") + '\')" ' + (opts.nextId ? "" : "disabled") + ' class="w-7 h-7 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center"><i class="fa-solid fa-chevron-down text-xs"></i></button>' +
         '</div>' : '';
     return '<div class="bg-white rounded-2xl shadow p-5 flex items-center gap-4 mb-3">' + reorderButtons + thumb +
-        '<div class="flex-1 min-w-0"><div class="font-bold text-gray-800 truncate">' + (title || "") + '</div><div class="text-sm text-gray-500 mt-1">' + sub + '</div></div>' +
+        '<div class="flex-1 min-w-0"><div class="font-bold text-gray-800 truncate">' + escapeHtml(title) + '</div><div class="text-sm text-gray-500 mt-1">' + escapeHtml(sub) + '</div></div>' +
         '<div class="flex items-center gap-2 flex-shrink-0">' + statusBadge + actionButtons +
         '</div></div>';
 }
@@ -1320,8 +1316,8 @@ async function loadGreeting() {
         const addRole = group.group_type === "fixed" ? (group.fixed_slots && group.fixed_slots[0]) : (group.group_type === "branch" ? (group.head_role_label || "支部長") : "県連役員");
         let sectionHtml = '<div class="mb-8 last:mb-0">';
         sectionHtml += '<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">';
-        sectionHtml += '<div><h3 class="text-lg font-black text-gray-800">' + group.label + '</h3></div>';
-        sectionHtml += '<button onclick="openGreetingModal(\'' + group.id + '\', null, \'' + addRole + '\')" class="viewer-hide bg-orange-500 text-white text-sm font-bold px-4 py-2 rounded-xl hover:bg-orange-600">追加する</button>';
+        sectionHtml += '<div><h3 class="text-lg font-black text-gray-800">' + escapeHtml(group.label) + '</h3></div>';
+        sectionHtml += '<button onclick="openGreetingModal(\'' + group.id + '\', null, \'' + jsArg(addRole) + '\')" class="viewer-hide bg-orange-500 text-white text-sm font-bold px-4 py-2 rounded-xl hover:bg-orange-600">追加する</button>';
         sectionHtml += '</div>';
 
         if (group.group_type === "fixed") {
@@ -1473,13 +1469,13 @@ async function loadOrgGroups() {
     const typeLabels = { fixed: "固定役職", multi: "自由人数", branch: "支部" };
     el.innerHTML = orgGroupsCache.map(function(g) {
         const detail = g.group_type === "fixed"
-            ? '<p class="text-xs text-gray-500 mt-1">役職: ' + (g.fixed_slots || []).join(" / ") + '</p>'
+            ? '<p class="text-xs text-gray-500 mt-1">役職: ' + escapeHtml((g.fixed_slots || []).join(" / ")) + '</p>'
             : g.group_type === "branch"
-            ? '<p class="text-xs text-gray-500 mt-1">代表者の役職名: ' + (g.head_role_label || "支部長") + '</p>'
+            ? '<p class="text-xs text-gray-500 mt-1">代表者の役職名: ' + escapeHtml(g.head_role_label || "支部長") + '</p>'
             : '<p class="text-xs text-gray-500 mt-1">役職名は各メンバーが個別に入力します</p>';
         return '<div class="bg-white rounded-2xl shadow p-5 flex flex-col sm:flex-row sm:items-center gap-3">' +
-            '<span class="bg-orange-100 text-orange-700 text-xs font-bold px-3 py-1 rounded-full self-start">' + (typeLabels[g.group_type] || g.group_type) + '</span>' +
-            '<div class="flex-1 min-w-0"><div class="font-bold text-gray-800">' + g.label + '</div>' + detail + '<div class="text-xs text-gray-400 mt-1">表示順: ' + g.sort_order + '</div></div>' +
+            '<span class="bg-orange-100 text-orange-700 text-xs font-bold px-3 py-1 rounded-full self-start">' + escapeHtml(typeLabels[g.group_type] || g.group_type) + '</span>' +
+            '<div class="flex-1 min-w-0"><div class="font-bold text-gray-800">' + escapeHtml(g.label) + '</div>' + detail + '<div class="text-xs text-gray-400 mt-1">表示順: ' + g.sort_order + '</div></div>' +
             '<div class="viewer-hide flex items-center gap-2 flex-shrink-0">' +
             '<button onclick="openOrgGroupModal(\'' + g.id + '\')" class="bg-blue-50 text-blue-600 px-4 py-2 rounded-lg font-bold text-sm hover:bg-blue-100"><i class="fa-solid fa-pen mr-1"></i>編集</button>' +
             '<button onclick="deleteOrgGroup(this, \'' + g.id + '\')" class="bg-red-50 text-red-500 px-4 py-2 rounded-lg font-bold text-sm hover:bg-red-100"><i class="fa-solid fa-trash mr-1"></i>削除</button>' +
@@ -1513,7 +1509,7 @@ function orgGroupForm(g, type) {
         '</div>' +
         '<div id="orggroup-fixed-fields" class="' + (isFixed ? "" : "hidden") + '">' +
         '<div class="mb-5"><label class="block text-sm font-bold text-gray-700 mb-1">役職一覧（カンマ区切り・表示順通り）</label>' +
-        '<input type="text" name="fixed_slots" value="' + ((g.fixed_slots || []).join(",")) + '" placeholder="県連会長,県連副会長,事務局長,財政局長" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400">' +
+        '<input type="text" name="fixed_slots" value="' + escapeHtml((g.fixed_slots || []).join(",")) + '" placeholder="県連会長,県連副会長,事務局長,財政局長" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400">' +
         '<p class="text-xs text-gray-400 mt-2">カンマ区切りで役職名を入力してください</p></div>' +
         '</div>' +
         inputField("sort_order", "表示順", "number", g.sort_order !== undefined ? g.sort_order : orgGroupsCache.length + 1, "") +
@@ -1608,8 +1604,8 @@ async function loadHomeTilesAdmin() {
         const type = typeById[tile.tile_type] || { label: tile.tile_type, icon: "fa-square" };
         const configurable = CONFIGURABLE_TYPES.indexOf(tile.tile_type) >= 0;
         return '<div class="bg-white rounded-2xl shadow p-4 flex flex-col sm:flex-row sm:items-center gap-3">' +
-            '<div class="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center text-orange-500 flex-shrink-0"><i class="fa-solid ' + (type.icon || "fa-square") + '"></i></div>' +
-            '<div class="flex-1 min-w-0"><div class="font-bold text-gray-800">' + type.label + '</div>' + (type.description ? '<div class="text-xs text-gray-400 mt-0.5">' + type.description + '</div>' : '') + '</div>' +
+            '<div class="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center text-orange-500 flex-shrink-0"><i class="fa-solid ' + escapeHtml(type.icon || "fa-square") + '"></i></div>' +
+            '<div class="flex-1 min-w-0"><div class="font-bold text-gray-800">' + escapeHtml(type.label) + '</div>' + (type.description ? '<div class="text-xs text-gray-400 mt-0.5">' + escapeHtml(type.description) + '</div>' : '') + '</div>' +
             '<div class="viewer-hide flex items-center gap-4 flex-shrink-0">' +
             '<label class="flex items-center gap-2 text-sm text-gray-600 cursor-pointer"><input type="checkbox" ' + (tile.is_visible ? "checked" : "") + ' onchange="toggleTileVisible(\'' + tile.id + '\', this.checked)" class="w-5 h-5 accent-orange-500">表示</label>' +
             '<label class="flex items-center gap-2 text-sm text-gray-600"><span class="whitespace-nowrap">表示順</span><input type="number" value="' + tile.sort_order + '" onchange="updateTileSortOrder(\'' + tile.id + '\', this.value)" class="w-16 border-2 border-gray-200 rounded-lg px-2 py-1 focus:outline-none focus:border-orange-400"></label>' +
@@ -1648,10 +1644,10 @@ function openAddTileModal() {
         '<div class="space-y-3">' +
         available.map(function(t) {
             const already = usedTypes.indexOf(t.id) >= 0;
-            return '<button onclick="addTile(\'' + t.id + '\')" class="w-full text-left bg-gray-50 hover:bg-orange-50 border border-gray-200 hover:border-orange-300 rounded-xl p-4 flex items-center gap-3 transition">' +
-                '<div class="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center text-orange-500 flex-shrink-0"><i class="fa-solid ' + (t.icon || "fa-square") + '"></i></div>' +
-                '<div class="flex-1"><div class="font-bold text-gray-800">' + t.label + (already ? '　<span class="text-xs font-normal text-gray-400">（追加済み・複数追加可）</span>' : '') + '</div>' +
-                (t.description ? '<div class="text-xs text-gray-500 mt-0.5">' + t.description + '</div>' : '') + '</div>' +
+            return '<button onclick="addTile(\'' + jsArg(t.id) + '\')" class="w-full text-left bg-gray-50 hover:bg-orange-50 border border-gray-200 hover:border-orange-300 rounded-xl p-4 flex items-center gap-3 transition">' +
+                '<div class="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center text-orange-500 flex-shrink-0"><i class="fa-solid ' + escapeHtml(t.icon || "fa-square") + '"></i></div>' +
+                '<div class="flex-1"><div class="font-bold text-gray-800">' + escapeHtml(t.label) + (already ? '　<span class="text-xs font-normal text-gray-400">（追加済み・複数追加可）</span>' : '') + '</div>' +
+                (t.description ? '<div class="text-xs text-gray-500 mt-0.5">' + escapeHtml(t.description) + '</div>' : '') + '</div>' +
                 '</button>';
         }).join("") +
         '</div>';
@@ -1711,7 +1707,7 @@ async function openTileConfigModal(tileId) {
         const newsRows = await dbFetch("news", "kenren_id=eq." + kenrenId + "&is_published=eq.true&order=published_date.desc&limit=100");
         const options = '<option value="">-- 直近の公開イベントを自動選択 --</option>' +
             (newsRows || []).map(function(n) {
-                return '<option value="' + n.id + '" ' + (cfg.news_id === n.id ? "selected" : "") + '>' + n.published_date + '　' + n.title + '</option>';
+                return '<option value="' + n.id + '" ' + (cfg.news_id === n.id ? "selected" : "") + '>' + escapeHtml(n.published_date) + '　' + escapeHtml(n.title) + '</option>';
             }).join("");
         document.getElementById("modal-body").innerHTML =
             '<form id="tile-config-form">' +
@@ -1797,8 +1793,8 @@ async function loadKenrenList() {
     if (kenrenListCache.length === 0) { el.innerHTML = '<p class="text-center text-gray-400 py-6">県連がありません</p>'; return; }
     el.innerHTML = '<div class="divide-y divide-gray-100">' + kenrenListCache.map(function(k) {
         return '<div class="py-3 flex items-center justify-between gap-3">' +
-            '<div><span class="font-bold text-gray-800">' + k.display_name + '</span>' +
-            '<span class="text-xs text-gray-400 ml-2">' + k.prefecture_name + ' ／ slug: ' + k.slug + '</span></div>' +
+            '<div><span class="font-bold text-gray-800">' + escapeHtml(k.display_name) + '</span>' +
+            '<span class="text-xs text-gray-400 ml-2">' + escapeHtml(k.prefecture_name) + ' ／ slug: ' + escapeHtml(k.slug) + '</span></div>' +
             '<div class="flex items-center gap-3 flex-shrink-0">' +
             '<button onclick="openEditKenrenModal(\'' + k.id + '\')" class="text-xs text-blue-600 hover:underline whitespace-nowrap">編集</button>' +
             '<a href="admin.html?k=' + encodeURIComponent(k.slug) + '" class="text-xs text-orange-500 hover:underline whitespace-nowrap">この県連を開く</a>' +
@@ -1815,7 +1811,7 @@ function openEditKenrenModal(id) {
         inputField("slug", "スラッグ（半角英数、URLの ?k= に使う） ※必須", "text", k.slug, "例：tokyo") +
         inputField("prefecture_name", "都道府県名 ※必須", "text", k.prefecture_name, "例：東京都") +
         inputField("display_name", "サイト表示名 ※必須", "text", k.display_name, "例：参政党東京都支部連合会") +
-        '<p class="text-xs text-amber-600 -mt-3 mb-4"><i class="fa-solid fa-triangle-exclamation mr-1"></i>スラッグを変更すると、これまでの ?k=' + k.slug + ' のURLでは開けなくなります（共有済みのリンクがあればご注意ください）。</p>' +
+        '<p class="text-xs text-amber-600 -mt-3 mb-4"><i class="fa-solid fa-triangle-exclamation mr-1"></i>スラッグを変更すると、これまでの ?k=' + escapeHtml(k.slug) + ' のURLでは開けなくなります（共有済みのリンクがあればご注意ください）。</p>' +
         '<div class="flex gap-3 mt-4">' +
         '<button type="button" onclick="saveEditKenren(\'' + k.id + '\')" class="flex-1 bg-orange-500 text-white font-bold py-4 rounded-xl hover:bg-orange-600">保存する</button>' +
         '<button type="button" onclick="closeModal()" class="flex-1 bg-gray-100 text-gray-600 font-bold py-4 rounded-xl">キャンセル</button>' +
@@ -1872,14 +1868,14 @@ async function loadAdminUsersList() {
     if (!el) return;
     el.innerHTML = '<div class="text-center py-8 text-gray-400"><i class="fa-solid fa-spinner fa-spin"></i></div>';
     const res = await callRpc("admin_list_users", {});
-    if (!res.ok) { el.innerHTML = '<p class="text-center text-red-400 py-6">' + res.error + '</p>'; return; }
+    if (!res.ok) { el.innerHTML = '<p class="text-center text-red-400 py-6">' + escapeHtml(res.error) + '</p>'; return; }
     adminUsersCache = res.data || [];
 
     const filterEl = document.getElementById("admin-users-kenren-filter");
     if (filterEl) {
         const currentValue = filterEl.value;
         filterEl.innerHTML = '<option value="">すべて</option>' + kenrenListCache.map(function(k) {
-            return '<option value="' + k.id + '">' + k.display_name + '</option>';
+            return '<option value="' + k.id + '">' + escapeHtml(k.display_name) + '</option>';
         }).join("");
         filterEl.value = currentValue;
     }
@@ -1897,10 +1893,10 @@ function renderAdminUsersList() {
     if (rows.length === 0) { el.innerHTML = '<p class="text-center text-gray-400 py-6">該当する管理者がいません</p>'; return; }
     el.innerHTML = '<div class="divide-y divide-gray-100">' + rows.map(function(u) {
         return '<div class="py-3 flex items-center justify-between gap-3">' +
-            '<div><span class="font-bold text-gray-800">' + (u.name || u.email) + '</span>' +
-            (u.name ? '<span class="text-xs text-gray-400 ml-2">' + u.email + '</span>' : '') +
-            '<span class="text-xs ' + (ROLE_BADGE_COLORS[u.role] || "bg-orange-100 text-orange-700") + ' font-bold px-2 py-0.5 rounded-full ml-2">' + (roleLabels[u.role] || u.role) + '</span>' +
-            (u.kenren_label ? '<span class="text-xs text-gray-400 ml-2">' + u.kenren_label + '</span>' : '') + '</div>' +
+            '<div><span class="font-bold text-gray-800">' + escapeHtml(u.name || u.email) + '</span>' +
+            (u.name ? '<span class="text-xs text-gray-400 ml-2">' + escapeHtml(u.email) + '</span>' : '') +
+            '<span class="text-xs ' + (ROLE_BADGE_COLORS[u.role] || "bg-orange-100 text-orange-700") + ' font-bold px-2 py-0.5 rounded-full ml-2">' + escapeHtml(roleLabels[u.role] || u.role) + '</span>' +
+            (u.kenren_label ? '<span class="text-xs text-gray-400 ml-2">' + escapeHtml(u.kenren_label) + '</span>' : '') + '</div>' +
             '<div class="flex items-center gap-2 flex-shrink-0">' +
             '<button onclick="openAssignRoleModal(\'' + u.id + '\')" class="bg-blue-50 text-blue-600 px-3 py-2 rounded-lg font-bold text-sm hover:bg-blue-100"><i class="fa-solid fa-pen"></i></button>' +
             '<button onclick="removeAdminUser(this, \'' + u.id + '\')" class="bg-red-50 text-red-500 px-3 py-2 rounded-lg font-bold text-sm hover:bg-red-100"><i class="fa-solid fa-trash"></i></button>' +
@@ -1915,7 +1911,7 @@ function openRoleModal(mode, editId) {
     const cache = mode === "system" ? adminUsersCache : staffUsersCache;
     const editing = editId ? cache.find(function(x) { return x.id === editId; }) : null;
     const kenrenOptions = mode === "system" ? kenrenListCache.map(function(k) {
-        return '<option value="' + k.slug + '" ' + (editing && editing.kenren_id === k.id ? "selected" : "") + '>' + k.display_name + '</option>';
+        return '<option value="' + escapeHtml(k.slug) + '" ' + (editing && editing.kenren_id === k.id ? "selected" : "") + '>' + escapeHtml(k.display_name) + '</option>';
     }).join("") : "";
     const roleOptions =
         '<option value="kenren_admin" ' + (editing && editing.role === "kenren_admin" ? "selected" : "") + '>県連管理者（kenren_admin）</option>' +
@@ -1926,7 +1922,7 @@ function openRoleModal(mode, editId) {
         '<form id="role-assign-form">' +
         inputField("name", "氏名", "text", editing ? (editing.name || "") : "", "例：山田 太郎") +
         '<div class="mb-5"><label class="block text-sm font-bold text-gray-700 mb-1">メールアドレス ※必須</label>' +
-        '<input type="email" name="email" value="' + (editing ? editing.email : "") + '" placeholder="example@mail.com" ' + (editing ? "readonly" : "") + ' class="w-full border-2 rounded-xl px-4 py-3 focus:outline-none ' + (editing ? "bg-gray-100 border-gray-200 text-gray-500" : "border-gray-200 focus:border-orange-400") + '"></div>' +
+        '<input type="email" name="email" value="' + escapeHtml(editing ? editing.email : "") + '" placeholder="example@mail.com" ' + (editing ? "readonly" : "") + ' class="w-full border-2 rounded-xl px-4 py-3 focus:outline-none ' + (editing ? "bg-gray-100 border-gray-200 text-gray-500" : "border-gray-200 focus:border-orange-400") + '"></div>' +
         (editing ? '' : inputField("password", "パスワード（新規アカウントを作成する場合のみ入力・6文字以上）", "password", "", "既存アカウントに権限だけ付与する場合は空欄のまま")) +
         '<div class="mb-5"><label class="block text-sm font-bold text-gray-700 mb-1">ロール</label>' +
         '<select name="role" ' + (mode === "system" ? 'onchange="onAssignRoleTypeChange(this)"' : '') + ' class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400">' +
@@ -1991,16 +1987,16 @@ async function loadStaffAdmin() {
     if (!el) return;
     el.innerHTML = '<div class="text-center py-8 text-gray-400"><i class="fa-solid fa-spinner fa-spin"></i></div>';
     const res = await callRpc("kenren_admin_list_users", {});
-    if (!res.ok) { el.innerHTML = '<p class="text-center text-red-400 py-6">' + res.error + '</p>'; return; }
+    if (!res.ok) { el.innerHTML = '<p class="text-center text-red-400 py-6">' + escapeHtml(res.error) + '</p>'; return; }
     staffUsersCache = res.data || [];
     const roleLabels = { kenren_admin: "県連管理者", viewer: "閲覧専用" };
     if (staffUsersCache.length === 0) { el.innerHTML = '<p class="text-center text-gray-400 py-6">スタッフが登録されていません</p>'; return; }
     el.innerHTML = '<div class="divide-y divide-gray-100">' + staffUsersCache.map(function(u) {
         const isSelf = u.id === CURRENT_ADMIN_ID;
         return '<div class="py-3 flex items-center justify-between gap-3">' +
-            '<div><span class="font-bold text-gray-800">' + (u.name || u.email) + '</span>' +
-            (u.name ? '<span class="text-xs text-gray-400 ml-2">' + u.email + '</span>' : '') +
-            '<span class="text-xs ' + (ROLE_BADGE_COLORS[u.role] || "bg-orange-100 text-orange-700") + ' font-bold px-2 py-0.5 rounded-full ml-2">' + (roleLabels[u.role] || u.role) + '</span>' +
+            '<div><span class="font-bold text-gray-800">' + escapeHtml(u.name || u.email) + '</span>' +
+            (u.name ? '<span class="text-xs text-gray-400 ml-2">' + escapeHtml(u.email) + '</span>' : '') +
+            '<span class="text-xs ' + (ROLE_BADGE_COLORS[u.role] || "bg-orange-100 text-orange-700") + ' font-bold px-2 py-0.5 rounded-full ml-2">' + escapeHtml(roleLabels[u.role] || u.role) + '</span>' +
             (isSelf ? '<span class="text-xs text-gray-400 ml-2">（自分）</span>' : '') + '</div>' +
             '<div class="flex items-center gap-2 flex-shrink-0">' +
             '<button onclick="openStaffAssignModal(\'' + u.id + '\')" class="bg-blue-50 text-blue-600 px-3 py-2 rounded-lg font-bold text-sm hover:bg-blue-100"><i class="fa-solid fa-pen"></i></button>' +
@@ -2022,7 +2018,7 @@ async function loadSettings() {
     const el = document.getElementById("hero-current");
     if (el) {
         if (byKey.hero_image) {
-            el.innerHTML = "<p class=\"text-sm font-bold text-gray-700 mb-2\">現在のヒーロー画像：</p><img src=\"" + escapeHtml(byKey.hero_image) + "\" class=\"w-full rounded-xl border-2 border-gray-200 max-h-64 object-cover\">";
+            el.innerHTML = "<p class=\"text-sm font-bold text-gray-700 mb-2\">現在のヒーロー画像：</p><img src=\"" + attrUrl(byKey.hero_image) + "\" class=\"w-full rounded-xl border-2 border-gray-200 max-h-64 object-cover\">";
         } else {
             el.innerHTML = "<p class=\"text-sm text-gray-400 mb-2\">現在は既定の画像が表示されています</p>";
         }
@@ -2123,11 +2119,11 @@ function closeModal() {
 
 function inputField(name, label, type, value, placeholder) {
     return '<div class="mb-5"><label class="block text-sm font-bold text-gray-700 mb-1">' + label + '</label>' +
-        '<input type="' + type + '" name="' + name + '" value="' + (value || "") + '" placeholder="' + (placeholder || "") + '" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400"></div>';
+        '<input type="' + type + '" name="' + name + '" value="' + escapeHtml(value || "") + '" placeholder="' + (placeholder || "") + '" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400"></div>';
 }
 function textareaField(name, label, value, placeholder) {
     return '<div class="mb-5"><label class="block text-sm font-bold text-gray-700 mb-1">' + label + '</label>' +
-        '<textarea name="' + name + '" rows="4" placeholder="' + (placeholder || "") + '" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400 resize-none">' + (value || "") + '</textarea></div>';
+        '<textarea name="' + name + '" rows="4" placeholder="' + (placeholder || "") + '" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400 resize-none">' + escapeHtml(value || "") + '</textarea></div>';
 }
 function toggleField(name, label, checked) {
     return '<div class="mb-5 flex items-center gap-3 bg-gray-50 rounded-xl p-4">' +
@@ -2158,11 +2154,11 @@ function onShowInEventsChange(checkbox) {
 function photoField(name, label, value) {
     return '<div class="mb-5"><label class="block text-sm font-bold text-gray-700 mb-1">' + label + '</label>' +
         '<div class="border-2 border-dashed border-gray-300 rounded-xl p-4 text-center bg-gray-50 hover:border-orange-400 cursor-pointer" onclick="document.getElementById(\'file-' + name + '\').click()">' +
-        '<img id="preview-' + name + '" src="' + (value || "") + '" class="w-24 h-24 object-cover rounded-xl mx-auto mb-2 border ' + (value ? "" : "hidden") + '">' +
+        '<img id="preview-' + name + '" src="' + attrUrl(value) + '" class="w-24 h-24 object-cover rounded-xl mx-auto mb-2 border ' + (value ? "" : "hidden") + '">' +
         '<div id="hint-' + name + '" class="' + (value ? "hidden" : "") + '"><i class="fa-solid fa-cloud-arrow-up text-3xl text-gray-300 mb-2 block"></i><p class="text-sm text-gray-400">クリックして写真を選択</p></div>' +
         '</div>' +
         '<input type="file" id="file-' + name + '" accept="image/*" class="hidden" onchange="previewImg(this,\'' + name + '\')">' +
-        '<input type="hidden" id="hidden-' + name + '" name="' + name + '" value="' + (value || "") + '"></div>';
+        '<input type="hidden" id="hidden-' + name + '" name="' + name + '" value="' + escapeHtml(value || "") + '"></div>';
 }
 function previewImg(input, name) {
     const file = input.files[0];
@@ -2225,9 +2221,9 @@ function buildForm(type, d) {
             inputField("event_date", "実施日 ※必須", "date", d.event_date, "") +
             '<div class="mb-5"><label class="block text-sm font-bold text-gray-700 mb-2">時間</label>' +
             '<div class="grid grid-cols-3 gap-3">' +
-            '<div><p class="text-xs text-gray-500 mb-1">受付開始</p><input type="time" name="reception_start" value="' + (d.reception_start || "") + '" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
-            '<div><p class="text-xs text-gray-500 mb-1">開始時間</p><input type="time" name="start_time" value="' + (d.start_time || "") + '" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
-            '<div><p class="text-xs text-gray-500 mb-1">終了時間</p><input type="time" name="end_time" value="' + (d.end_time || "") + '" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
+            '<div><p class="text-xs text-gray-500 mb-1">受付開始</p><input type="time" name="reception_start" value="' + escapeHtml(d.reception_start) + '" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
+            '<div><p class="text-xs text-gray-500 mb-1">開始時間</p><input type="time" name="start_time" value="' + escapeHtml(d.start_time) + '" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
+            '<div><p class="text-xs text-gray-500 mb-1">終了時間</p><input type="time" name="end_time" value="' + escapeHtml(d.end_time) + '" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
             '</div></div>' +
             inputField("venue_name", "会場名", "text", d.venue_name, "例：高知市文化プラザかるぽーと") +
             inputField("address", "住所", "text", d.address, "例：高知県高知市九反田2-1") +
@@ -2247,8 +2243,8 @@ function buildForm(type, d) {
             inputField("activity_date", "活動日 ※必須", "date", d.activity_date, "") +
             '<div class="mb-5"><label class="block text-sm font-bold text-gray-700 mb-2">時間</label>' +
             '<div class="grid grid-cols-2 gap-3">' +
-            '<div><p class="text-xs text-gray-500 mb-1">開始時間</p><input type="time" name="start_time" value="' + (d.start_time || "") + '" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
-            '<div><p class="text-xs text-gray-500 mb-1">終了時間</p><input type="time" name="end_time" value="' + (d.end_time || "") + '" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
+            '<div><p class="text-xs text-gray-500 mb-1">開始時間</p><input type="time" name="start_time" value="' + escapeHtml(d.start_time) + '" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
+            '<div><p class="text-xs text-gray-500 mb-1">終了時間</p><input type="time" name="end_time" value="' + escapeHtml(d.end_time) + '" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
             '</div></div>' +
             textareaField("content", "活動内容", d.content, "活動の様子・成果などを入力してください") +
             inputField("video_url", "動画URL", "url", d.video_url, "https://www.youtube.com/watch?v=...") +
@@ -2265,9 +2261,9 @@ function buildForm(type, d) {
             inputField("target_audience", "対象者", "text", d.target_audience, "例：党員・サポーター・一般") +
             '<div class="mb-5"><label class="block text-sm font-bold text-gray-700 mb-2">時間</label>' +
             '<div class="grid grid-cols-1 md:grid-cols-3 gap-3">' +
-            '<div><p class="text-xs text-gray-500 mb-1">受付時間</p><input type="time" name="reception_time" value="' + (d.reception_time || "") + '" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
-            '<div><p class="text-xs text-gray-500 mb-1">開始時間</p><input type="time" name="start_time" value="' + (d.start_time || "") + '" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
-            '<div><p class="text-xs text-gray-500 mb-1">終了時間</p><input type="time" name="end_time" value="' + (d.end_time || "") + '" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
+            '<div><p class="text-xs text-gray-500 mb-1">受付時間</p><input type="time" name="reception_time" value="' + escapeHtml(d.reception_time) + '" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
+            '<div><p class="text-xs text-gray-500 mb-1">開始時間</p><input type="time" name="start_time" value="' + escapeHtml(d.start_time) + '" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
+            '<div><p class="text-xs text-gray-500 mb-1">終了時間</p><input type="time" name="end_time" value="' + escapeHtml(d.end_time) + '" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400"></div>' +
             '</div></div>' +
             inputField("venue_name", "会場名", "text", d.venue_name, "例：ちより街テラス") +
             inputField("venue_address", "会場住所", "text", d.venue_address, "例：高知県高知市知寄町2丁目1-37") +
@@ -2290,14 +2286,14 @@ function buildForm(type, d) {
         contentSizes.forEach(function(s){ cSizeHTML += '<option value="'+s[0]+'" '+((d.content_size||"sm")===s[0]?"selected":"")+'>'+s[1]+'</option>'; });
         cSizeHTML += '</select>';
         f = '<div class="mb-5"><label class="block text-sm font-bold text-gray-700 mb-1">タイトル ※必須</label>' +
-            '<input type="text" name="title" value="'+(d.title||'')+'" placeholder="お知らせタイトルを入力" required class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400 mb-2">' +
-            '<div class="flex items-center gap-4 mt-2"><label class="text-xs text-gray-500 shrink-0">文字色</label><input type="color" name="title_color" value="'+(d.title_color||'#1f2937')+'" class="w-10 h-10 rounded cursor-pointer border border-gray-200">' +
+            '<input type="text" name="title" value="'+escapeHtml(d.title)+'" placeholder="お知らせタイトルを入力" required class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400 mb-2">' +
+            '<div class="flex items-center gap-4 mt-2"><label class="text-xs text-gray-500 shrink-0">文字色</label><input type="color" name="title_color" value="'+safeColor(d.title_color,'#1f2937')+'" class="w-10 h-10 rounded cursor-pointer border border-gray-200">' +
             '<label class="text-xs text-gray-500 shrink-0">サイズ</label>'+tSizeHTML+'</div></div>' +
             inputField("published_date", "掲載日 ※必須", "date", d.published_date, "") +
             inputField("end_date", "掲載終了日 ※必須", "date", d.end_date, "") +
             '<div class="mb-5"><label class="block text-sm font-bold text-gray-700 mb-1">内容</label>' +
-            '<textarea name="content" rows="4" placeholder="お知らせ内容を入力してください" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400 mb-2">'+(d.content||'')+'</textarea>' +
-            '<div class="flex items-center gap-4 mt-2"><label class="text-xs text-gray-500 shrink-0">文字色</label><input type="color" name="content_color" value="'+(d.content_color||'#4b5563')+'" class="w-10 h-10 rounded cursor-pointer border border-gray-200">' +
+            '<textarea name="content" rows="4" placeholder="お知らせ内容を入力してください" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-orange-400 mb-2">'+escapeHtml(d.content)+'</textarea>' +
+            '<div class="flex items-center gap-4 mt-2"><label class="text-xs text-gray-500 shrink-0">文字色</label><input type="color" name="content_color" value="'+safeColor(d.content_color,'#4b5563')+'" class="w-10 h-10 rounded cursor-pointer border border-gray-200">' +
             '<label class="text-xs text-gray-500 shrink-0">サイズ</label>'+cSizeHTML+'</div></div>' +
             photoField("image_url", "画像", d.image_url) +
             inputField("link_title", "URLタイトル", "text", d.link_title, "例：詳細ページはこちら") +
